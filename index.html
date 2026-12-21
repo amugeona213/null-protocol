@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NULL PROTOCOL</title>
+<style>
+:root{--bg:#04070c;--panel:rgba(9,20,31,.86);--panel2:rgba(14,32,48,.9);--line:rgba(62,240,255,.22);--line2:rgba(62,240,255,.45);--cy:#3ef0ff;--mg:#ff3e8a;--am:#ffc23e;--gr:#4dff9a;--rd:#ff4d4d;--tx:#d4ecf4;--dim:#7a96a4}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(ellipse at 50% 20%,#0d2a3d 0%,#050b12 55%,#020407 100%);color:var(--tx);font:14px/1.45 "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow:hidden}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);z-index:90}
+.mono{font-family:ui-monospace,"JetBrains Mono",Consolas,monospace}
+button{font:inherit;color:var(--tx);background:linear-gradient(180deg,rgba(62,240,255,.16),rgba(62,240,255,.05));border:1px solid var(--line2);padding:8px 14px;border-radius:6px;cursor:pointer;transition:.15s}
+button:hover:not(:disabled){background:rgba(62,240,255,.25);box-shadow:0 0 12px rgba(62,240,255,.35)}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.pri{background:linear-gradient(180deg,#19c7da,#0b7f8f);border-color:var(--cy);color:#001318;font-weight:700}
+button.warn{border-color:rgba(255,62,138,.6);background:linear-gradient(180deg,rgba(255,62,138,.22),rgba(255,62,138,.06))}
+button.sm{padding:3px 8px;font-size:12px;border-radius:4px}
+input,select,textarea{font:inherit;font-size:15px;color:var(--tx);background:rgba(0,0,0,.45);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;outline:none}
+input:focus,select:focus{border-color:var(--cy);box-shadow:0 0 0 2px rgba(62,240,255,.2)}
+.screen{position:fixed;inset:0;display:none}
+.screen.on{display:block}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 0 0 1px rgba(0,0,0,.4),inset 0 0 30px rgba(62,240,255,.04);backdrop-filter:blur(4px)}
+.ph{font-size:11px;letter-spacing:.12em;color:var(--cy);text-transform:uppercase;padding:8px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:6px}
+.dim{color:var(--dim)}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line2);color:var(--cy);margin-left:4px;vertical-align:middle}
+.tag.mg{border-color:var(--mg);color:var(--mg)}.tag.am{border-color:var(--am);color:var(--am)}.tag.gr{border-color:var(--gr);color:var(--gr)}.tag.rd{border-color:var(--rd);color:var(--rd)}
+.glitch{font-weight:800;letter-spacing:.08em;text-shadow:2px 0 var(--mg),-2px 0 var(--cy)}
+/* HOME */
+#home{display:none;place-items:center;overflow:auto}
+#home.on{display:grid}
+.homebox{width:min(560px,92vw);padding:28px;margin:20px}
+.homebox h1{font-size:44px;margin:0 0 4px;line-height:1.05}
+.homebox .quote{color:var(--dim);font-style:italic;margin:0 0 22px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>input{flex:1}
+.field{margin:12px 0}
+.field label{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
+.rec{margin-top:18px;padding:12px;border:1px dashed var(--line2);border-radius:8px;font-size:13px}
+.rankbar{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;margin-top:6px}
+.rankbar i{display:block;height:100%;background:linear-gradient(90deg,var(--cy),var(--mg))}
+/* LOBBY */
+#lobby{overflow:auto}
+.lobbybox{width:min(820px,94vw);margin:30px auto;padding:24px}
+.code{font-size:40px;letter-spacing:.3em;color:var(--cy);text-shadow:0 0 18px rgba(62,240,255,.6)}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:14px 0}
+.pcard{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);display:flex;justify-content:space-between;align-items:center;gap:6px}
+/* GAME */
+#game.on{display:grid}
+#game{grid-template-columns:270px minmax(0,1fr) 360px;grid-template-rows:58px minmax(0,1fr) 250px;gap:8px;padding:8px}
+#top{grid-column:1/4;display:flex;align-items:center;gap:16px;padding:0 16px}
+#top .timer{font-size:28px;font-weight:700;color:var(--cy);min-width:92px;text-shadow:0 0 12px rgba(62,240,255,.5)}
+#top .timer.hot{color:var(--mg);text-shadow:0 0 12px rgba(255,62,138,.6)}
+.steps{display:flex;gap:4px;flex:1}
+.step{flex:1;padding:4px 8px;border:1px solid var(--line);border-radius:5px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step.cur{border-color:var(--cy);color:var(--tx);background:rgba(62,240,255,.12)}
+.step.past{opacity:.45}
+#left{grid-row:2/4;display:flex;flex-direction:column;overflow:hidden}
+#center{grid-row:2;display:flex;flex-direction:column;overflow:hidden;position:relative}
+#right{grid-row:2/4;display:flex;flex-direction:column;overflow:hidden}
+#bottom{grid-row:3;grid-column:2;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px}
+.scrolly{overflow-y:auto;flex:1}
+.prow{padding:7px 10px;border-bottom:1px solid rgba(62,240,255,.08);cursor:default}
+.prow:hover{background:rgba(62,240,255,.05)}
+.prow .nm{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.prow .acts{display:none;gap:3px;flex-wrap:wrap;margin-top:5px}
+.prow:hover .acts,.prow.sel .acts{display:flex}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--gr);display:inline-block;box-shadow:0 0 6px var(--gr);flex:none}
+.dot.off{background:#555;box-shadow:none}
+.trust{font-size:11px;color:var(--dim)}
+.tbar{display:inline-block;width:46px;height:5px;background:rgba(255,255,255,.1);border-radius:3px;vertical-align:middle;overflow:hidden;margin-left:4px}
+.tbar i{display:block;height:100%}
+#plog,#publog{font-size:12px}
+.logline{padding:3px 10px;border-bottom:1px solid rgba(255,255,255,.03)}
+.logline .t{color:var(--dim);margin-right:6px;font-size:11px}
+/* facility */
+#facility{flex:1;position:relative;perspective:1100px;overflow:hidden;display:flex;flex-direction:column}
+.floor{position:absolute;left:-30%;right:-30%;top:25%;height:140%;transform:rotateX(68deg);transform-origin:50% 0;background-image:linear-gradient(rgba(62,240,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(62,240,255,.18) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at 50% 0,#000 30%,transparent 70%);mask-image:radial-gradient(ellipse at 50% 0,#000 30%,transparent 70%);animation:floor 6s linear infinite;pointer-events:none}
+@keyframes floor{to{background-position:0 56px}}
+.fachead{position:relative;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;gap:10px}
+.integ{flex:1;max-width:420px}
+.integ .bar{height:12px;border:1px solid var(--line2);border-radius:6px;overflow:hidden;background:rgba(0,0,0,.5)}
+.integ .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gr),var(--cy));transition:width .4s}
+.integ .bar i.low{background:linear-gradient(90deg,var(--rd),var(--mg))}
+.mods{position:relative;flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:22px 16px;padding:14px 22px 30px;transform:rotateX(16deg);transform-origin:50% 0;transform-style:preserve-3d;align-content:start;overflow-y:auto}
+.mod{position:relative;padding:12px;border:1px solid var(--line2);border-radius:10px;background:linear-gradient(160deg,rgba(24,60,82,.92),rgba(6,18,28,.95));box-shadow:0 16px 0 -4px #02161f,0 18px 24px rgba(0,0,0,.7),inset 0 0 22px rgba(62,240,255,.12)}
+.mod::before{content:"";position:absolute;left:10px;right:10px;top:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--cy),transparent);opacity:.8}
+.mod.done{border-color:var(--gr);box-shadow:0 16px 0 -4px #06331d,0 18px 24px rgba(0,0,0,.7),inset 0 0 26px rgba(77,255,154,.22)}
+.mod.done::before{background:linear-gradient(90deg,transparent,var(--gr),transparent)}
+.mod.tgt{outline:2px dashed var(--am);outline-offset:3px}
+.mod h3{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.mod h3 .ic{font-size:18px}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.slot{aspect-ratio:1/1.1;border:1px solid var(--line2);border-radius:6px;display:grid;place-items:center;font-size:22px;font-weight:700;background:rgba(0,0,0,.45);position:relative}
+.slot small{position:absolute;top:2px;left:4px;font-size:9px;color:var(--dim);font-weight:400}
+.slot.f{border-color:var(--gr);color:var(--gr);text-shadow:0 0 10px var(--gr);background:rgba(77,255,154,.08)}
+.slot.leak{border-color:var(--am);color:var(--am)}
+.modfoot{margin-top:8px;font-size:11px;color:var(--dim);display:flex;justify-content:space-between}
+#evbanner{position:absolute;left:50%;top:56px;transform:translateX(-50%);padding:8px 18px;border:1px solid var(--mg);background:rgba(40,0,20,.85);color:#ffd5e5;border-radius:8px;font-weight:700;display:none;z-index:5;box-shadow:0 0 20px rgba(255,62,138,.5);white-space:nowrap}
+#evbanner.on{display:block;animation:pulse 1s ease-in-out 3}
+@keyframes pulse{50%{box-shadow:0 0 40px rgba(255,62,138,.9)}}
+.status-line{position:relative;padding:4px 14px 8px;font-size:12px;color:var(--dim);display:flex;gap:14px;flex-wrap:wrap}
+/* right */
+.mebox{padding:10px 12px;border-bottom:1px solid var(--line)}
+.jobbox{padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,62,138,.05)}
+.jobbox .jn{font-size:16px;font-weight:700;color:var(--mg)}
+.prog{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;margin-top:6px}
+.prog i{display:block;height:100%;background:var(--mg)}
+.stats{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;margin-top:6px}
+.stats b{color:var(--am)}
+.cards{display:flex;flex-direction:column;gap:6px;padding:8px 10px}
+.card{border:1px solid var(--line2);border-radius:8px;padding:7px 9px;background:linear-gradient(120deg,rgba(62,240,255,.08),rgba(0,0,0,.3));cursor:pointer;transition:.12s}
+.card:hover{border-color:var(--cy)}
+.card.sel{border-color:var(--cy);box-shadow:0 0 14px rgba(62,240,255,.3)}
+.card.bad{opacity:.55;border-color:var(--rd)}
+.card.ok{border-color:var(--gr)}
+.card.dead{opacity:.4}
+.card .cl{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.card .val{font-size:22px;font-weight:800;color:var(--cy);min-width:28px;text-align:center}
+.card .val.enc{color:var(--am)}
+.card .meta{font-size:11px;color:var(--dim)}
+.card .cacts{display:none;gap:4px;flex-wrap:wrap;margin-top:6px}
+.card.sel .cacts{display:flex}
+.abil{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 10px;border-top:1px solid var(--line)}
+/* bottom */
+#chat,#trade{display:flex;flex-direction:column;overflow:hidden}
+#chatlog{flex:1;overflow-y:auto;padding:6px 10px;font-size:13px}
+.cm{margin:2px 0}
+.cm b{color:var(--cy)}
+.cm.dm b{color:var(--am)}
+.cm.sys{color:var(--dim);font-style:italic}
+.chatin{display:flex;gap:6px;padding:6px;border-top:1px solid var(--line)}
+.chatin input{flex:1;padding:6px 8px}
+.chatin select{max-width:110px;padding:6px}
+#offers{flex:1;overflow-y:auto;padding:6px 8px;font-size:12px}
+.offer{border:1px solid var(--line);border-radius:7px;padding:6px 8px;margin-bottom:6px;background:rgba(0,0,0,.25)}
+.offer.in{border-color:var(--am)}
+.offer .oa{display:flex;gap:4px;margin-top:5px}
+/* modal & overlays */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:50}
+#modal.on{display:grid}
+.mbox{width:min(480px,92vw);max-height:86vh;overflow:auto;padding:18px}
+.mbox h2{margin:0 0 12px;font-size:18px;color:var(--cy)}
+.mbox .mact{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+#toasts{position:fixed;right:380px;bottom:270px;display:flex;flex-direction:column;gap:6px;z-index:60;pointer-events:none;max-width:340px}
+.toast{padding:8px 12px;border-radius:7px;background:rgba(6,22,34,.95);border:1px solid var(--cy);font-size:13px;animation:tin .25s ease-out;box-shadow:0 4px 18px rgba(0,0,0,.6)}
+.toast.bad{border-color:var(--mg)}.toast.good{border-color:var(--gr)}
+@keyframes tin{from{transform:translateX(30px);opacity:0}}
+#result{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;place-items:center;z-index:40;overflow:auto}
+#result.on{display:grid}
+.rbox{width:min(980px,95vw);padding:22px;margin:20px}
+.rbox h1{margin:0;font-size:40px;line-height:1.1}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--cy);font-weight:600;font-size:12px}
+tr.win td{background:rgba(255,194,62,.12)}
+.help h3{color:var(--cy);margin:14px 0 4px;font-size:15px}
+.help p,.help li{color:var(--tx);font-size:13px}
+.help ul{padding-left:18px;margin:4px 0}
+.overlay-msg{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.8);z-index:80}
+.overlay-msg.on{display:grid}
+@media (max-width:1100px){
+ body{overflow:auto}
+ #game{position:static;grid-template-columns:1fr;grid-template-rows:auto;height:auto}
+ #game>*{grid-column:1!important;grid-row:auto!important}
+ #left,#right{max-height:none}#center{min-height:520px}#bottom{grid-template-columns:1fr;min-height:420px}
+ #toasts{right:12px;bottom:12px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home" class="screen on">
+ <div class="homebox panel">
+  <h1 class="glitch">NULL PROTOCOL</h1>
+  <p class="quote">"모두가 같은 정보를 가지고 있다고 믿는 순간, 이미 누군가는 당신을 속이고 있다."</p>
+  <div class="field"><label for="inName">요원 이름</label><input id="inName" maxlength="12" placeholder="이름 (최대 12자)"></div>
+  <div class="field"><button class="pri" id="btnCreate" style="width:100%">방 만들기</button></div>
+  <div class="field"><label for="inCode">방 코드로 참가</label>
+   <div class="row"><input id="inCode" maxlength="8" placeholder="예: K7Q2M" class="mono" style="text-transform:uppercase"><button id="btnJoin">참가</button></div></div>
+  <div class="field"><label class="row" style="color:var(--tx);font-size:13px;cursor:pointer"><input type="checkbox" id="inLocal" style="width:auto"> 로컬 테스트 모드 (같은 브라우저의 탭끼리만 연결 · 인터넷 불필요)</label></div>
+  <div class="row"><button id="btnHelp1" class="sm">게임 방법</button><span class="dim" style="font-size:12px">3~20명 · 5~10분 · 친구에게 방 코드를 알려주세요</span></div>
+  <div class="rec" id="recBox"></div>
+  <div id="homeMsg" class="dim" style="margin-top:10px;font-size:13px"></div>
+ </div>
+</div>
+
+<!-- LOBBY -->
+<div id="lobby" class="screen">
+ <div class="lobbybox panel">
+  <div class="row" style="justify-content:space-between">
+   <div><div class="dim" style="font-size:12px">방 코드</div><div class="code mono" id="lbCode">-----</div></div>
+   <div class="row"><button id="btnCopy" class="sm">초대 코드 복사</button><button id="btnHelp2" class="sm">게임 방법</button><button id="btnLeave" class="sm warn">나가기</button></div>
+  </div>
+  <div class="dim" id="lbNet" style="font-size:12px;margin-top:6px"></div>
+  <h3 style="margin:18px 0 0">요원 목록 <span id="lbCount" class="dim"></span></h3>
+  <div class="plist" id="lbPlayers"></div>
+  <div id="lbHost">
+   <div class="row" style="margin-top:6px">
+    <label class="dim" for="lbMode">플레이 시간</label>
+    <select id="lbMode"><option value="5">5분 · 빠른 판</option><option value="8" selected>8분 · 표준</option><option value="10">10분 · 심화</option></select>
+    <button id="btnBot">봇 추가</button>
+    <button id="btnStart" class="pri">게임 시작</button>
+   </div>
+   <div class="dim" style="font-size:12px;margin-top:8px">최소 3명이 필요해요. 인원이 부족하면 봇을 추가해 연습할 수 있어요.</div>
+  </div>
+  <div id="lbGuest" class="dim" style="margin-top:8px">호스트가 게임을 시작하기를 기다리는 중…</div>
+ </div>
+</div>
+
+<!-- GAME -->
+<div id="game" class="screen">
+ <div id="top" class="panel">
+  <div class="glitch" style="font-size:15px">NULL PROTOCOL</div>
+  <div class="timer mono" id="timer">0:00</div>
+  <div class="steps" id="steps"></div>
+  <button class="sm" id="btnHelp3">도움말</button>
+ </div>
+ <div id="left" class="panel">
+  <div class="ph"><span>요원</span><span class="dim" style="letter-spacing:0">신뢰도는 나만의 평가</span></div>
+  <div class="scrolly" id="players" style="flex:1.3"></div>
+  <div class="ph"><span>공개 기록</span></div>
+  <div class="scrolly" id="publog"></div>
+ </div>
+ <div id="center" class="panel">
+  <div id="facility">
+   <div class="floor"></div>
+   <div class="fachead">
+    <div><div style="font-size:11px;letter-spacing:.12em;color:var(--cy)">시설 상태</div><div id="facStatus" style="font-weight:700">복구 진행 중</div></div>
+    <div class="integ"><div class="row" style="justify-content:space-between;font-size:12px"><span>시설 무결성</span><span id="integTxt" class="mono">100%</span></div><div class="bar"><i id="integBar" style="width:100%"></i></div></div>
+   </div>
+   <div class="status-line" id="statusLine"></div>
+   <div class="mods" id="mods"></div>
+  </div>
+  <div id="evbanner"></div>
+ </div>
+ <div id="right" class="panel">
+  <div class="mebox" id="mebox"></div>
+  <div class="jobbox" id="jobbox"></div>
+  <div class="ph"><span>보유 정보 카드</span><span id="cardCount" class="dim"></span></div>
+  <div class="scrolly"><div class="cards" id="cards"></div></div>
+  <div class="abil" id="abil"></div>
+  <div class="ph"><span>개인 기록</span></div>
+  <div class="scrolly" id="plog" style="flex:.6"></div>
+ </div>
+ <div id="bottom">
+  <div id="chat" class="panel">
+   <div class="ph"><span>채팅 · 협상</span><span class="dim" style="letter-spacing:0">말은 언제든 거짓일 수 있다</span></div>
+   <div id="chatlog"></div>
+   <form class="chatin" id="chatForm"><select id="chatTo"><option value="">전체</option></select><input id="chatIn" maxlength="200" placeholder="메시지 입력…" autocomplete="off"><button>전송</button></form>
+  </div>
+  <div id="trade" class="panel">
+   <div class="ph"><span>거래</span><button class="sm" id="btnNewOffer">새 거래 제안</button></div>
+   <div id="offers"></div>
+  </div>
+ </div>
+</div>
+
+<div id="modal"><div class="mbox panel" id="mbox"></div></div>
+<div id="result"><div class="rbox panel" id="rbox"></div></div>
+<div id="toasts"></div>
+<div class="overlay-msg" id="discon"><div class="panel" style="padding:24px;max-width:420px;text-align:center"><h2 style="color:var(--mg);margin-top:0">호스트와 연결이 끊겼습니다</h2><p class="dim">방을 만든 사람이 나갔거나 네트워크가 끊겼어요.</p><button class="pri" onclick="location.reload()">처음으로</button></div></div>
+
+<script type="module">
+{
+/* ============================================================
+   NULL PROTOCOL — 단일 HTML 멀티플레이 게임 (Trystero P2P)
+   구조: 방을 만든 사람(호스트)이 게임의 모든 규칙과 비밀 정보를 처리하고,
+   각 플레이어에게는 자기에게 보여도 되는 정보만 보낸다.
+   ============================================================ */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rnd(a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const rid=n=>Array.from({length:n},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rnd(32)]).join('');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const Q=new URLSearchParams(location.search);
+const SPEED=Math.max(1,+Q.get('speed')||1); // 개발용: 시간 가속
+const APP_ID='null-protocol.game.v1';
+const TRYSTERO_URL='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
+const WSRELAY_URL='https://cdn.jsdelivr.net/npm/@trystero-p2p/ws-relay@0.27.0/+esm';
+const now=()=>Date.now();
+const fmt=ms=>{ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+
+/* ---------------- 데이터 정의 ---------------- */
+const SYS_DEF=[{n:'전력',e:'POWER',ic:'⚡'},{n:'보안',e:'SECURITY',ic:'🔒'},{n:'통신',e:'COMMS',ic:'📡'},{n:'냉각',e:'COOLANT',ic:'❄'},{n:'제어',e:'CONTROL',ic:'⚙'},{n:'생명유지',e:'LIFE',ic:'✚'}];
+const PHASES=[{n:'정보 배분',d:'직책을 고르고 받은 정보를 확인하세요.'},{n:'정보 거래',d:'정보를 교환하고, 동맹을 맺고, 속이고, 검증하세요.'},{n:'시설 복구',d:'정보를 제출해 시스템을 복구하세요. 오류는 시설을 손상시킵니다.'},{n:'최종 경쟁',d:'마지막 제출과 고발. 오류 피해가 커집니다.'}];
+const PHASE_FR=[1,2.5,2.5,2];
+const CLASSES={
+ VERIFIER:{n:'검증관',d:'정보 검증 비용 1 (기본 3)'},
+ BROKER:{n:'중개상',d:'거래가 성사될 때마다 +1 크레딧'},
+ JAMMER:{n:'교란병',d:'위조 토큰 4개 (기본 2개)'},
+ WATCHER:{n:'감시관',d:'감시 비용 0, 쿨다운 절반'},
+ SURVIVOR:{n:'생존자',d:'데이터 소실 사건 면역, 시작 크레딧 +4'},
+ SCOUT:{n:'탐색병',d:'탐색 비용 1, 쿨다운 절반'}
+};
+const JOB_CATS=['기여와 협력','정보와 수집','기만과 조작','관찰과 통제','특수한 목적'];
+const JOBS=[
+{id:'perfect',c:0,n:'완벽주의자',d:'유효 제출 횟수 1위를 차지하라.'},
+{id:'devote',c:0,n:'헌신자',d:'다른 플레이어에게 정보를 3회 이상 제공하라.'},
+{id:'architect',c:0,n:'설계자',d:'모든 시스템에 각각 1회 이상 유효 제출하라.'},
+{id:'helper',c:0,n:'조력자',d:'내가 준 정보로 서로 다른 2명이 유효 제출하게 하라.'},
+{id:'pioneer',c:0,n:'개척자',d:'아직 아무도 복구하지 않은 시스템에 첫 유효 제출을 하라.'},
+{id:'mediator',c:0,n:'중재자',d:'나와 교류한 두 플레이어가 처음으로 서로 거래하게 만들라.'},
+{id:'guardian',c:0,n:'수호자',need:'s',d:'{S} 정보 카드를 끝까지 1장 이상 보유하고, {S}이(가) 복구되게 하라.'},
+{id:'vanguard',c:0,n:'선구자',d:'시설 복구 단계 전에 한 시스템의 슬롯 4개 정보를 모두 확보하라.'},
+{id:'collector',c:1,n:'수집가',need:'s',d:'{S} 정보 카드를 가장 많이 획득하라 (누적 1위, 2장 이상).'},
+{id:'recorder',c:1,n:'기록자',d:'서로 다른 3명에게서 정보를 받아라.'},
+{id:'analyst',c:1,n:'분석가',d:'검증으로 거짓·오류 정보를 2회 이상 식별하라.'},
+{id:'decoder',c:1,n:'해독자',d:'암호화 카드를 2장 해독하고, 해독한 카드로 1회 이상 유효 제출하라.'},
+{id:'seeker',c:1,n:'탐색자',d:'탐색으로 숨겨진 정보를 3장 이상 발견하라.'},
+{id:'appraiser',c:1,n:'감정사',d:'다른 플레이어에게 받은 정보를 3회 이상 검증하라.'},
+{id:'courier',c:1,n:'전달자',d:'서로 다른 3명에게 정보를 전달하라.'},
+{id:'monopolist',c:1,n:'독점자',need:'s',d:'게임 종료 시 {S} 정보 카드를 가장 많이 보유하라.'},
+{id:'manipulator',c:2,n:'조작자',d:'내가 위조한 정보가 다른 사람에 의해 다시 퍼지거나 제출되게 하라.'},
+{id:'traitor',c:2,n:'배신자',d:'거래 상대에게 위조 정보를 2회 이상 넘겨라.'},
+{id:'agitator',c:2,n:'선동가',d:'상대가 이미 가진 정보와 다른 값을 2회 이상 전달해 판단을 흔들어라.'},
+{id:'forger',c:2,n:'위조자',d:'내가 만든 위조 정보가 2회 이상 시스템에 제출되게 하라.'},
+{id:'deceiver',c:2,n:'기만자',d:'내 위조 정보를 받고도 검증하지 않은 플레이어를 2명 이상 만들라.'},
+{id:'double',c:2,n:'이중첩자',d:'같은 슬롯에 대해 서로 다른 두 플레이어에게 상반된 값을 전달하라.'},
+{id:'swindler',c:2,n:'협잡꾼',d:'상대보다 유리한 거래를 2회 이상 성사시켜라.'},
+{id:'demagogue',c:2,n:'선동꾼',d:'내가 준 정보를 다른 플레이어가 3회 이상 제출하게 하라.'},
+{id:'observer',c:3,n:'관찰자',d:'유효 제출은 1회 이하로 하면서 감시·검증·추적을 합계 3회 이상 하라.'},
+{id:'watcher',c:3,n:'감시자',need:'p',d:'{P}을(를) 3회 이상 감시하라.'},
+{id:'judge',c:3,n:'심판자',d:'최종 경쟁 단계에서 위조 정보를 퍼뜨린 플레이어를 정확히 고발하라.'},
+{id:'broker',c:3,n:'중개인',d:'서로 다른 3명과 거래를 성사시켜라.'},
+{id:'conductor',c:3,n:'지휘자',d:'복구 순서를 제안하고, 실제로 먼저 복구되는 시스템 2개가 그 순서와 같게 하라.'},
+{id:'prophet',c:3,n:'예언자',d:'다른 플레이어의 다음 행동을 2회 이상 맞혀라.'},
+{id:'tracker',c:3,n:'추적자',d:'정보의 이동 경로를 3회 이상 추적하라.'},
+{id:'bystander',c:3,n:'방관자',d:'직접 거래와 유효 제출 없이, 다른 이들의 협력만으로 복구가 끝나게 하라.'},
+{id:'opportunist',c:4,n:'기회주의자',d:'다른 플레이어에게 받은 정보로 2회 이상 유효 제출하라.'},
+{id:'survivalist',c:4,n:'생존주의자',d:'처음 받은 핵심(CORE) 카드 2장을 끝까지 지켜라 (제출·소실 금지).'},
+{id:'ambitious',c:4,n:'야심가',need:'s',d:'{S} 시스템에 가장 많이 유효 제출하라 (1위).'},
+{id:'liquidator',c:4,n:'청산자',need:'p',d:'{P}와(과) 거래한 뒤 관계를 끊어라 (차단).'},
+{id:'buffer',c:4,n:'완충자',need:'s',d:'{S} 시스템이 오류 0회로 복구되게 하라.'},
+{id:'gambler',c:4,n:'도박사',d:'검증하지 않은 정보로 3회 이상 유효 제출하라.'},
+{id:'hermit',c:4,n:'은둔자',d:'전달·거래를 합계 1회 이하로 하면서 1회 이상 유효 제출하라.'},
+{id:'returner',c:4,n:'생환자',d:'핵심(CORE) 카드를 최종 경쟁 단계에서 유효 제출하라.'}
+];
+const JOB=Object.fromEntries(JOBS.map(j=>[j.id,j]));
+const RANKS=[{n:'ROOKIE',k:'신입 요원',xp:0},{n:'OBSERVER',k:'관찰자',xp:120},{n:'OPERATOR',k:'작전 요원',xp:350},{n:'STRATEGIST',k:'전략가',xp:800},{n:'ARCHITECT',k:'설계자',xp:1600}];
+const rankOf=xp=>{let r=0;RANKS.forEach((x,i)=>{if(xp>=x.xp)r=i});return r};
+const ACT_TYPES={send:'정보 전달',trade:'거래',submit:'제출',verify:'검증',search:'탐색'};
+const BOT_NAMES=['ECHO','VANTA','NOVA','KESTREL','ORACLE','SABLE','HALO','RIFT','ZENITH','MOTH','CIPHER','ONYX','LYNX','DRIFT','PULSE','QUILL','RAVEN','SPECTRE','TALON','VEX'];
+
+/* ---------------- 프로필 (내 기기에만 저장) ---------------- */
+function loadProfile(){try{return Object.assign({name:'',xp:0,games:0,wins:0,success:0,valid:0,wrong:0,trades:0,falseFound:0,accOk:0,jobs:[]},JSON.parse(localStorage.getItem('np_profile')||'{}'))}catch(e){return {name:'',xp:0,games:0,wins:0,success:0,valid:0,wrong:0,trades:0,falseFound:0,accOk:0,jobs:[]}}}
+function saveProfile(){try{localStorage.setItem('np_profile',JSON.stringify(PROF))}catch(e){}}
+let PROF=loadProfile();
+
+/* ---------------- 네트워크 계층 ---------------- */
+class Net{
+ constructor(){this.h={msg:[],join:[],leave:[]};this.id=null}
+ on(e,f){this.h[e].push(f)}
+ emit(e,...a){for(const f of this.h[e]){try{f(...a)}catch(err){console.error(err)}}}
+ async connect(code,local){
+  this.local=local;
+  if(local){
+   this.id=rid(10);this.peers=new Set();
+   this.bc=new BroadcastChannel('nullproto-'+code);
+   this.bc.onmessage=e=>{const m=e.data;if(!m||m.from===this.id)return;if(m.to&&m.to!==this.id)return;
+    if(m.k==='hello'){if(!this.peers.has(m.from)){this.peers.add(m.from);this.emit('join',m.from)}this.bc.postMessage({k:'here',from:this.id,to:m.from})}
+    else if(m.k==='here'){if(!this.peers.has(m.from)){this.peers.add(m.from);this.emit('join',m.from)}}
+    else if(m.k==='bye'){if(this.peers.delete(m.from))this.emit('leave',m.from)}
+    else if(m.k==='d')this.emit('msg',m.d,m.from)};
+   addEventListener('beforeunload',()=>this.bc.postMessage({k:'bye',from:this.id}));
+   this.bc.postMessage({k:'hello',from:this.id});
+   return;
+  }
+  const relay=Q.get('relay');
+  const mod=await import(relay?WSRELAY_URL:TRYSTERO_URL);
+  const cfg={appId:APP_ID,identity:'none'};
+  if(relay)cfg.relayConfig={urls:[relay]};
+  this.room=mod.joinRoom(cfg,'np-'+code);
+  this.act=this.room.makeAction('np');
+  this.act.onMessage((d,ctx)=>this.emit('msg',d,ctx.peerId));
+  this.room.onPeerJoin(ctx=>this.emit('join',ctx.peerId));
+  this.room.onPeerLeave(ctx=>this.emit('leave',ctx.peerId));
+  this.room.onError?.(err=>console.warn('room error',err));
+  const self=await this.room.getSelf();this.id=self.peerId;
+ }
+ send(d,to){
+  if(this.local){this.bc.postMessage({k:'d',from:this.id,to:to||null,d});return}
+  if(!this.act)return;
+  this.act.send(d,to?{target:to}:undefined).catch(e=>console.warn('send fail',e?.kind||e));
+ }
+}
+
+/* ============================================================
+   호스트: 게임 규칙 엔진
+   ============================================================ */
+const HOST={lobby:null,G:null,seq:1,dirty:false,tick:null,netMap:{}};
+function L(){return HOST.lobby}
+function hostInitLobby(code,myName){
+ HOST.seq=1;
+ HOST.lobby={code,mode:8,hostSid:'P1',players:[{sid:'P1',net:NET.id,name:myName,bot:false,rank:rankOf(PROF.xp)}]};
+ HOST.seq=2;
+ if(!HOST.tick)HOST.tick=setInterval(hostTick,250);
+}
+function uniqName(name,list){name=(name||'요원').slice(0,12);let n=name,i=2;while(list.some(p=>p.name===n))n=name.slice(0,10)+i++;return n}
+function hostLobbyView(){const l=L();return {code:l.code,mode:l.mode,hostSid:l.hostSid,players:l.players.map(p=>({sid:p.sid,name:p.name,bot:p.bot,rank:p.rank}))}}
+function hostBroadcastLobby(){
+ const v=hostLobbyView();
+ for(const p of L().players){if(p.bot)continue;deliver(p.sid,{t:'lobby',lobby:v,you:p.sid})}
+}
+function sidOfNet(net){
+ if(HOST.G){for(const p of Object.values(HOST.G.P))if(p.net===net)return p.sid;return null}
+ return L()?.players.find(p=>p.net===net)?.sid||null;
+}
+function netOfSid(sid){
+ if(HOST.G)return HOST.G.P[sid]?.net;
+ return L()?.players.find(p=>p.sid===sid)?.net;
+}
+function deliver(sid,msg){
+ const net=netOfSid(sid);
+ if(!net)return;
+ if(net===NET.id){queueMicrotask(()=>clientMsg(msg,NET.id));return}
+ if(net.startsWith('bot:'))return;
+ NET.send(msg,net);
+}
+function hostOnPeerMsg(m,from){
+ if(!m||typeof m!=='object')return;
+ if(m.t==='hello'){
+  const name=String(m.name||'요원').slice(0,12);
+  if(HOST.G&&HOST.G.ph<4){
+   const old=Object.values(HOST.G.P).find(p=>!p.bot&&!p.on&&p.name===name);
+   if(old){old.net=from;old.on=true;hlog(`${old.name} 재접속`);HOST.dirty=true;return}
+   NET.send({t:'reject',reason:'이미 게임이 진행 중입니다. 끝난 뒤 다시 참가하세요.'},from);return;
+  }
+  if(HOST.G)HOST.G=null;
+  const l=L();if(!l)return;
+  if(l.players.some(p=>p.net===from)){hostBroadcastLobby();return}
+  if(l.players.length>=20){NET.send({t:'reject',reason:'방이 가득 찼습니다 (최대 20명).'},from);return}
+  l.players.push({sid:'P'+(HOST.seq++),net:from,name:uniqName(name,l.players),bot:false,rank:clamp(+m.rank|0,0,4)});
+  hostBroadcastLobby();renderLobby();return;
+ }
+ const sid=sidOfNet(from);if(!sid)return;
+ if(m.t==='act')hostAct(sid,m.a||{});
+ else if(m.t==='chat')hostChat(sid,m.text,m.to);
+}
+function hostOnPeerLeave(net){
+ if(HOST.G){const p=Object.values(HOST.G.P).find(p=>p.net===net);if(p){p.on=false;hlog(`${p.name} 연결 끊김`);HOST.dirty=true}return}
+ const l=L();if(!l)return;
+ const i=l.players.findIndex(p=>p.net===net);
+ if(i>=0){l.players.splice(i,1);hostBroadcastLobby();renderLobby()}
+}
+function hostAddBot(){
+ const l=L();if(l.players.length>=20)return;
+ const name=uniqName(pick(BOT_NAMES.filter(n=>!l.players.some(p=>p.name===n)))||'BOT','x'?l.players:[]);
+ const sid='P'+(HOST.seq++);
+ l.players.push({sid,net:'bot:'+sid,name,bot:true,rank:rnd(3)});
+ hostBroadcastLobby();renderLobby();
+}
+function hostRemove(sid){const l=L();if(sid===l.hostSid)return;const p=l.players.find(x=>x.sid===sid);if(!p)return;
+ if(!p.bot)deliver(sid,{t:'reject',reason:'호스트가 방에서 내보냈습니다.'});
+ l.players=l.players.filter(x=>x.sid!==sid);hostBroadcastLobby();renderLobby()}
+
+/* ---------- 게임 생성 ---------- */
+function newStats(){return {valid:0,wrong:0,validBySys:{},sysValid:new Set(),firstSys:0,given:0,giveTo:new Set(),recvFrom:new Set(),trades:0,partners:new Set(),forgedSent:0,forgedTrade:0,forgedSub:0,forgedProp:0,verifies:0,falseFound:0,verRecv:0,decrypts:0,decValid:0,searchFound:0,contra:0,double:false,adv:0,subByOthers:0,helped:new Set(),watches:0,watchT:0,traces:0,mediate:0,predOk:0,liquidated:false,unverValid:0,recvValid:0,coreLate:0,vanguard:false,acq:{},sends:0,interacted:new Set()}}
+function hostStartGame(){
+ const l=L();const N=l.players.length;if(N<3)return;
+ const k=N<=5?3:N<=10?4:N<=15?5:6;
+ const T=l.mode*60000/SPEED;const t0=now()+1500;
+ const ends=[];let acc=t0;PHASE_FR.forEach(f=>{acc+=T*f/8;ends.push(acc)});
+ const G={ph:0,mode:l.mode,t0,ends,N,k,seq:1,integ:100,sys:SYS_DEF.slice(0,k).map((d,i)=>({i,...d,slots:[0,1,2,3].map(()=>({v:rnd(10),f:false,by:null})),err:0,done:null})),
+  P:{},order:[],log:[],offers:{},orders:{},leaks:[],lockUntil:0,anonUntil:0,lastEvent:null,evAt:ends[0]+T*0.06,result:null,success:null,pairs:new Set(),botT:{}};
+ HOST.G=G;
+ const clsKeys=shuffle(Object.keys(CLASSES));
+ const jobIds=shuffle(JOBS.map(j=>j.id));
+ l.players.forEach((lp,i)=>{
+  const cls=clsKeys[i%clsKeys.length];
+  const others=l.players.filter(x=>x.sid!==lp.sid);
+  const mk=id=>({id,tp:JOB[id].need==='p'?pick(others).sid:null,ts:JOB[id].need==='s'?rnd(k):null});
+  G.P[lp.sid]={sid:lp.sid,net:lp.net,name:lp.name,bot:lp.bot,on:true,rank:lp.rank,cls,credits:10+(cls==='SURVIVOR'?4:0),forge:cls==='JAMMER'?4:2,
+   cards:[],choices:[mk(jobIds[i*2]),mk(jobIds[i*2+1])],job:null,st:newStats(),trust:{},blocked:new Set(),cds:{search:0,watch:0},plog:[],hist:[],pred:null,accused:null,sentVals:{},pseq:0};
+ });
+ // 정보 카드 배분
+ const r=clamp(Math.round(N*4/(k*4)),1,4);
+ const copies=[];G.sys.forEach(s=>s.slots.forEach((sl,q)=>{for(let j=0;j<r;j++)copies.push({s:s.i,q})}));
+ shuffle(copies);
+ const plist=Object.values(G.P);
+ for(const c of copies){
+  const cand=shuffle(plist.slice()).sort((a,b)=>a.cards.length-b.cards.length);
+  const p=cand.find(p=>!p.cards.some(x=>x.s===c.s&&x.q===c.q))||cand[0];
+  p.cards.push(mkCard(c.s,c.q,G.sys[c.s].slots[c.q].v,{k:'init'},p.sid));
+ }
+ for(const p of plist){
+  const s=rnd(k),q=rnd(4),tv=G.sys[s].slots[q].v;
+  p.cards.push(mkCard(s,q,(tv+1+rnd(9))%10,{k:'init'},p.sid));
+  shuffle(p.cards);
+  p.cards.forEach(c=>{if(Math.random()<0.25)c.enc=true});
+  p.cards.slice(0,2).forEach(c=>c.core=true);
+  shuffle(p.cards);
+  p.cards.forEach(c=>acq(p,c));
+  plog(p,'시설에 갇혔다. 받은 정보 카드를 확인하고 직책을 고르세요.');
+ }
+ hlog('통신 장애 발생. 시설 봉쇄. 복구 프로토콜 시작.');
+ HOST.dirty=true;hostBroadcastState();
+}
+function mkCard(s,q,v,src,owner){const G=HOST.G;return {id:'c'+(G.seq++),s,q,v,enc:false,core:false,ver:null,src,chain:[{k:src.k,to:owner,t:now()}],forgedBy:null,dec:false}}
+const truth=c=>c.v===HOST.G.sys[c.s].slots[c.q].v;
+function acq(p,c){p.st.acq[c.s]=(p.st.acq[c.s]||0)+1;checkVanguard(p)}
+function checkVanguard(p){const G=HOST.G;if(p.st.vanguard||G.ph>1)return;for(const s of G.sys){if([0,1,2,3].every(q=>p.cards.some(c=>c.s===s.i&&c.q===q))){p.st.vanguard=true;return}}}
+function hlog(m){const G=HOST.G;G.log.push({t:now(),m});if(G.log.length>80)G.log.shift();HOST.dirty=true}
+function plog(p,m,k){p.plog.push({id:++p.pseq,t:now(),m,k:k||''});if(p.plog.length>60)p.plog.shift();HOST.dirty=true}
+function hist(p,m){p.hist.push({t:now(),m});if(p.hist.length>12)p.hist.shift()}
+function tr(v,x){return v.trust[x]||(v.trust[x]={ok:0,bad:0,trades:0,broken:0,recv:0})}
+function trustScore(t){if(!t)return 50;return clamp(50+12*t.ok-18*t.bad+3*t.trades-12*t.broken,0,100)}
+function sysName(i){const s=HOST.G.sys[i];return s?s.n:'?'}
+function cardLabel(c){return `${sysName(c.s)} #${c.q+1}`}
+function costOf(p,a){return ({verify:p.cls==='VERIFIER'?1:3,search:p.cls==='SCOUT'?1:2,watch:p.cls==='WATCHER'?0:2,decrypt:2,trace:1,predict:1})[a]}
+function cdOf(p,a){const base=({search:36000,watch:16000})[a];const half=(a==='search'&&p.cls==='SCOUT')||(a==='watch'&&p.cls==='WATCHER');return base*(half?0.5:1)/SPEED}
+
+/* ---------- 행동 처리 ---------- */
+function hostAct(sid,a){
+ const G=HOST.G;if(!G||G.ph>=4)return;
+ const p=G.P[sid];if(!p)return;
+ const fail=m=>{plog(p,m,'bad');return false};
+ const T=x=>G.P[x];
+ const card=id=>p.cards.find(c=>c.id===id);
+ const ph=G.ph;
+ switch(a.type){
+ case 'pickJob':{
+  if(p.job||ph!==0)return;const ch=p.choices[a.idx?1:0];p.job=ch;plog(p,`직책 선택: ${JOB[ch.id].n}`,'good');break}
+ case 'send':{
+  if(ph<1)return fail('정보 배분 단계에서는 전달할 수 없습니다.');
+  if(G.lockUntil>now())return fail('보안 락다운 중: 전달·거래가 막혀 있습니다.');
+  const t=T(a.to),c=card(a.cardId);if(!t||!c||t===p)return;
+  if(p.blocked.has(t.sid)||t.blocked.has(p.sid))return fail('차단된 관계입니다.');
+  let forged=a.val!=null&&a.val!==''&&+a.val!==c.v;
+  if(forged){if(c.enc)return fail('암호화된 카드는 위조할 수 없습니다. 먼저 해독하세요.');if(p.forge<=0)return fail('위조 토큰이 없습니다.');p.forge--}
+  const nc=giveCard(p,t,c,forged?+a.val:null);
+  p.st.sends++;
+  hlog(`${p.name} → ${t.name} 정보 전달`);hist(p,`${t.name}에게 ${cardLabel(c)} 전달${forged?' (위조)':''}`);
+  plog(p,`${t.name}에게 ${cardLabel(c)} 정보를 ${forged?`위조(${nc.v})해서 `:''}전달했습니다.`);
+  plog(t,`${p.name}에게서 ${cardLabel(nc)} 정보를 받았습니다.`,'good');
+  resolvePred(p,'send');break}
+ case 'offer':{
+  if(ph<1)return fail('정보 배분 단계에서는 거래할 수 없습니다.');
+  if(G.lockUntil>now())return fail('보안 락다운 중입니다.');
+  const t=T(a.to);if(!t||t===p)return;
+  if(p.blocked.has(t.sid)||t.blocked.has(p.sid))return fail('차단된 관계입니다.');
+  if(Object.values(G.offers).filter(o=>o.from===sid).length>=4)return fail('보낸 제안이 너무 많습니다 (최대 4개).');
+  const c=a.giveCard?card(a.giveCard):null;
+  const giveCr=clamp(a.giveCr|0,0,99),wantCr=clamp(a.wantCr|0,0,99);
+  const wantCard=!!a.wantCard,wantSys=a.wantSys===''||a.wantSys==null?null:+a.wantSys;
+  if(!c&&!giveCr)return fail('줄 것(카드나 크레딧)을 정하세요.');
+  if(!wantCard&&!wantCr)return fail('받을 것(카드나 크레딧)을 정하세요.');
+  if(giveCr>p.credits)return fail('크레딧이 부족합니다.');
+  let gv=null;if(c&&a.giveVal!=null&&a.giveVal!==''&&+a.giveVal!==c.v){if(c.enc)return fail('암호화된 카드는 위조할 수 없습니다.');if(p.forge<=0)return fail('위조 토큰이 없습니다.');gv=+a.giveVal}
+  const id='o'+(G.seq++);
+  G.offers[id]={id,from:sid,to:t.sid,giveCard:c?c.id:null,giveLabel:c?cardLabel(c):null,giveVal:gv,giveCr,wantCard,wantSys,wantCr,at:now(),exp:now()+50000/SPEED};
+  plog(p,`${t.name}에게 거래를 제안했습니다.`);plog(t,`${p.name}이(가) 거래를 제안했습니다.`,'good');
+  resolvePred(p,'trade');break}
+ case 'cancel':{const o=G.offers[a.id];if(o&&o.from===sid){delete G.offers[a.id];plog(p,'거래 제안을 철회했습니다.');plog(T(o.to),`${p.name}이(가) 거래 제안을 철회했습니다.`)}break}
+ case 'respond':{
+  const o=G.offers[a.id];if(!o||o.to!==sid)return;
+  const f=T(o.from);
+  if(!a.accept){delete G.offers[a.id];plog(p,`${f.name}의 거래를 거절했습니다.`);plog(f,`${p.name}이(가) 거래를 거절했습니다.`,'bad');break}
+  if(G.lockUntil>now())return fail('보안 락다운 중입니다.');
+  if(p.blocked.has(f.sid)||f.blocked.has(p.sid)){delete G.offers[a.id];return fail('차단된 관계입니다.')}
+  const fc=o.giveCard?f.cards.find(c=>c.id===o.giveCard):null;
+  if(o.giveCard&&!fc){delete G.offers[a.id];plog(f,'거래 카드가 사라져 거래가 취소되었습니다.','bad');return fail('상대의 카드가 사라져 거래가 취소되었습니다.')}
+  if(f.credits<o.giveCr){delete G.offers[a.id];return fail('상대의 크레딧이 부족해 거래가 취소되었습니다.')}
+  if(p.credits<o.wantCr)return fail('크레딧이 부족합니다.');
+  let pc=null,pv=null;
+  if(o.wantCard){pc=card(a.cardId);if(!pc)return fail('넘겨줄 카드를 선택하세요.');if(o.wantSys!=null&&pc.s!==o.wantSys)return fail(`${sysName(o.wantSys)} 카드를 요구한 거래입니다.`);
+   if(a.val!=null&&a.val!==''&&+a.val!==pc.v){if(pc.enc)return fail('암호화된 카드는 위조할 수 없습니다.');if(p.forge<=0)return fail('위조 토큰이 없습니다.');p.forge--;pv=+a.val}}
+  if(o.giveVal!=null){if(f.forge<=0)o.giveVal=null;else f.forge--}
+  delete G.offers[a.id];
+  mediationCheck(f,p);
+  const got1=fc?giveCard(f,p,fc,o.giveVal,true):null;
+  const got2=pc?giveCard(p,f,pc,pv,true):null;
+  f.credits-=o.giveCr;p.credits+=o.giveCr;p.credits-=o.wantCr;f.credits+=o.wantCr;
+  for(const [x,y,gave,got,crIn,crOut] of [[f,p,got1,got2,o.wantCr,o.giveCr],[p,f,got2,got1,o.giveCr,o.wantCr]]){
+   x.st.trades++;x.st.partners.add(y.sid);tr(x,y.sid).trades++;
+   if(x.cls==='BROKER')x.credits++;
+   if(gave&&gave.forgedBy===x.sid&&gave.v!==(gave===got1?fc:pc).v)x.st.forgedTrade++;
+   const gotTrue=got&&truth(got),gaveBad=!gave||!truth(gave);
+   if((gotTrue&&gaveBad)||(crIn-crOut>0&&(!gave||gaveBad||got)))x.st.adv++;
+  }
+  G.pairs.add([f.sid,p.sid].sort().join('|'));
+  hlog(`${f.name} ⇄ ${p.name} 거래 성사`);
+  hist(f,`${p.name}와(과) 거래`);hist(p,`${f.name}와(과) 거래`);
+  plog(f,`${p.name}와(과) 거래 성사!${got2?` ${cardLabel(got2)} 획득.`:''}`,'good');
+  plog(p,`${f.name}와(과) 거래 성사!${got1?` ${cardLabel(got1)} 획득.`:''}`,'good');
+  resolvePred(p,'trade');break}
+ case 'verify':{
+  const c=card(a.cardId);if(!c)return;if(c.ver!=null)return fail('이미 검증한 카드입니다.');
+  const cost=costOf(p,'verify');if(p.credits<cost)return fail('크레딧이 부족합니다.');p.credits-=cost;
+  c.ver=truth(c);p.st.verifies++;if(!c.ver)p.st.falseFound++;
+  if(c.src.k==='recv'){p.st.verRecv++;const t=tr(p,c.src.from);c.ver?t.ok++:t.bad++}
+  hist(p,`${cardLabel(c)} 검증`);
+  plog(p,`검증 결과: ${cardLabel(c)} → ${c.ver?'진짜 정보':'거짓/오류 정보'}`,c.ver?'good':'bad');
+  resolvePred(p,'verify');break}
+ case 'decrypt':{
+  const c=card(a.cardId);if(!c||!c.enc)return;const cost=costOf(p,'decrypt');if(p.credits<cost)return fail('크레딧이 부족합니다.');
+  p.credits-=cost;c.enc=false;c.dec=true;p.st.decrypts++;hist(p,`${cardLabel(c)} 해독`);plog(p,`${cardLabel(c)} 해독 완료: 값은 ${c.v}`,'good');break}
+ case 'search':{
+  if(ph<1)return fail('정보 거래 단계부터 탐색할 수 있습니다.');
+  if(p.cds.search>now())return fail('탐색 쿨다운 중입니다.');
+  const cost=costOf(p,'search');if(p.credits<cost)return fail('크레딧이 부족합니다.');
+  const open=[];G.sys.forEach(s=>s.slots.forEach((sl,q)=>{if(!sl.f)open.push([s.i,q])}));if(!open.length)return fail('더 찾을 정보가 없습니다.');
+  p.credits-=cost;p.cds.search=now()+cdOf(p,'search');
+  const [s,q]=pick(open);const tv=G.sys[s].slots[q].v;const v=Math.random()<0.75?tv:(tv+1+rnd(9))%10;
+  const c=mkCard(s,q,v,{k:'search'},p.sid);if(Math.random()<0.3)c.enc=true;p.cards.push(c);acq(p,c);p.st.searchFound++;
+  hist(p,'시설 탐색');plog(p,`탐색 성공: ${cardLabel(c)} 정보를 발견했습니다.`,'good');
+  resolvePred(p,'search');break}
+ case 'watch':{
+  const t=T(a.target);if(!t||t===p)return;if(p.cds.watch>now())return fail('감시 쿨다운 중입니다.');
+  const cost=costOf(p,'watch');if(p.credits<cost)return fail('크레딧이 부족합니다.');
+  p.credits-=cost;p.cds.watch=now()+cdOf(p,'watch');p.st.watches++;if(p.job&&p.job.tp===t.sid)p.st.watchT++;
+  const h=t.hist.slice(-6).map(x=>x.m).join(' / ')||'아직 특별한 행동이 없음';
+  plog(p,`[감시] ${t.name}의 최근 행동: ${h} · 보유 카드 ${t.cards.length}장 · 크레딧 ${t.credits}`);break}
+ case 'trace':{
+  const c=card(a.cardId);if(!c)return;const cost=costOf(p,'trace');if(p.credits<cost)return fail('크레딧이 부족합니다.');
+  p.credits-=cost;p.st.traces++;
+  const path=c.chain.map(h=>h.k==='init'?`초기 배분(${T(h.to)?.name})`:h.k==='search'?`탐색(${T(h.to)?.name})`:`${T(h.from)?.name}→${T(h.to)?.name}`).join(' ⟶ ');
+  plog(p,`[추적] ${cardLabel(c)}: ${path}`);break}
+ case 'submit':{
+  if(ph<2)return fail('시설 복구 단계부터 제출할 수 있습니다.');
+  const c=card(a.cardId);if(!c)return;const sl=G.sys[c.s].slots[c.q];if(sl.f)return fail('이미 복구된 슬롯입니다.');
+  p.cards=p.cards.filter(x=>x!==c);
+  const ok=truth(c),sys=G.sys[c.s];
+  const from=c.src.k==='recv'?T(c.src.from):null;
+  if(from&&from!==p){from.st.subByOthers++;const t=tr(p,from.sid);ok?t.ok++:t.bad++;if(ok)from.st.helped.add(p.sid)}
+  if(c.forgedBy&&c.forgedBy!==p.sid){const fg=T(c.forgedBy);if(fg){fg.st.forgedSub++;fg.st.forgedProp++}}
+  if(ok){
+   const first=!sys.slots.some(x=>x.f);
+   sl.f=true;sl.by=sid;p.st.valid++;p.st.validBySys[c.s]=(p.st.validBySys[c.s]||0)+1;p.st.sysValid.add(c.s);if(first)p.st.firstSys++;
+   if(from&&from!==p)p.st.recvValid++;if(c.ver==null)p.st.unverValid++;if(c.core&&ph===3)p.st.coreLate++;if(c.dec)p.st.decValid++;
+   hlog(`${p.name}: ${cardLabel(c)} 제출 → 성공`);plog(p,`${cardLabel(c)} 제출 성공! (+5점)`,'good');
+   if(sys.slots.every(x=>x.f)&&!sys.done){sys.done=now();G.order.push(sys.i);hlog(`★ ${sys.n} 시스템 복구 완료`)}
+   if(G.sys.every(s=>s.done)&&G.success==null){G.success=true;hlog('★★ 시설 전체 복구 성공! 이제 개인전이다.');if(G.ph<3){G.ph=3;const rest=G.ends[3]-G.ends[2];G.ends[2]=now();G.ends[3]=now()+rest;hlog('최종 경쟁 단계로 바로 넘어갑니다.')}}
+  }else{
+   const dmg=ph>=3?12:8;G.integ=Math.max(0,G.integ-dmg);sys.err++;p.st.wrong++;
+   hlog(`${p.name}: ${cardLabel(c)} 제출 → 오류! 무결성 -${dmg}%`);plog(p,`${cardLabel(c)} 제출 실패: 잘못된 정보였습니다. (-3점)`,'bad');
+   if(G.integ<=0){hlog('시설 무결성 붕괴…');hostEnd(false);return}
+  }
+  hist(p,`${cardLabel(c)} 제출(${ok?'성공':'오류'})`);
+  resolvePred(p,'submit');break}
+ case 'discard':{p.cards=p.cards.filter(c=>c.id!==a.cardId);break}
+ case 'order':{const ord=(a.order||[]).map(Number).filter(i=>i>=0&&i<G.k);if(new Set(ord).size!==ord.length||ord.length<2)return fail('시스템 2개 이상을 서로 다르게 고르세요.');
+  G.orders[sid]=ord;hlog(`${p.name}의 복구 순서 제안: ${ord.map(sysName).join(' → ')}`);break}
+ case 'predict':{const t=T(a.target);if(!t||t===p||!ACT_TYPES[a.act])return;if(ph<1)return fail('정보 거래 단계부터 예측할 수 있습니다.');
+  const cost=costOf(p,'predict');if(p.credits<cost)return fail('크레딧이 부족합니다.');p.credits-=cost;
+  p.pred={target:t.sid,act:a.act};plog(p,`예측 등록: ${t.name}의 다음 행동은 '${ACT_TYPES[a.act]}'`);break}
+ case 'accuse':{if(ph<3)return fail('고발은 최종 경쟁 단계에서만 할 수 있습니다.');if(p.accused)return fail('고발은 한 번만 할 수 있습니다.');const t=T(a.target);if(!t||t===p)return;
+  p.accused=t.sid;hlog(`${p.name}이(가) ${t.name}을(를) 위조범으로 고발했다!`);break}
+ case 'block':{const t=T(a.target);if(!t||t===p)return;
+  if(p.blocked.has(t.sid)){p.blocked.delete(t.sid);plog(p,`${t.name} 차단 해제`);break}
+  p.blocked.add(t.sid);tr(t,p.sid).broken++;
+  for(const o of Object.values(G.offers))if((o.from===p.sid&&o.to===t.sid)||(o.from===t.sid&&o.to===p.sid))delete G.offers[o.id];
+  if(p.job&&p.job.id==='liquidator'&&p.job.tp===t.sid&&p.st.partners.has(t.sid))p.st.liquidated=true;
+  hlog(`${p.name}이(가) ${t.name}와(과)의 관계를 끊었다`);plog(t,`${p.name}이(가) 당신과의 관계를 끊었습니다.`,'bad');break}
+ default:return;
+ }
+ HOST.dirty=true;
+}
+function giveCard(p,t,c,forgedVal,isTrade){
+ const forged=forgedVal!=null&&forgedVal!==c.v;
+ const nc={id:'c'+(HOST.G.seq++),s:c.s,q:c.q,v:forged?forgedVal:c.v,enc:c.enc&&!forged,core:false,ver:null,src:{k:'recv',from:p.sid},chain:[...c.chain,{k:'tx',from:p.sid,to:t.sid,t:now()}],forgedBy:forged?p.sid:c.forgedBy,dec:false};
+ const st=p.st;
+ // 선동가: 상대가 이미 다른 값을 가진 슬롯
+ if(t.cards.some(x=>x.s===nc.s&&x.q===nc.q&&x.v!==nc.v))st.contra++;
+ // 이중첩자: 같은 슬롯에 다른 사람에게 다른 값
+ const key=nc.s+':'+nc.q;const sv=p.sentVals[key]||(p.sentVals[key]={});
+ for(const [who,v] of Object.entries(sv))if(who!==t.sid&&v!==nc.v)st.double=true;
+ sv[t.sid]=nc.v;
+ t.cards.push(nc);acq(t,nc);
+ st.given++;st.giveTo.add(t.sid);t.st.recvFrom.add(p.sid);tr(t,p.sid).recv++;
+ st.interacted.add(t.sid);t.st.interacted.add(p.sid);
+ if(forged)st.forgedSent++;
+ if(!forged&&c.forgedBy&&c.forgedBy!==t.sid&&c.forgedBy!==p.sid){const fg=HOST.G.P[c.forgedBy];if(fg)fg.st.forgedProp++}
+ return nc;
+}
+function mediationCheck(a,b){
+ const G=HOST.G;const key=[a.sid,b.sid].sort().join('|');if(G.pairs.has(key))return;
+ for(const z of Object.values(G.P)){if(z===a||z===b)continue;if(z.st.interacted.has(a.sid)&&z.st.interacted.has(b.sid))z.st.mediate++}
+ a.st.interacted.add(b.sid);b.st.interacted.add(a.sid);
+}
+function resolvePred(actor,type){
+ for(const p of Object.values(HOST.G.P)){
+  if(!p.pred||p.pred.target!==actor.sid)continue;
+  const ok=p.pred.act===type;p.pred=null;
+  if(ok){p.st.predOk++;p.credits+=3;plog(p,`예측 적중! ${actor.name}은(는) '${ACT_TYPES[type]}'을(를) 했다. (+3 크레딧)`,'good')}
+  else plog(p,`예측 실패: ${actor.name}은(는) '${ACT_TYPES[type]}'을(를) 했다.`,'bad');
+ }
+}
+function hostChat(sid,text,to){
+ const G=HOST.G;text=String(text||'').slice(0,200).trim();if(!text)return;
+ const src=G?G.P[sid]:L().players.find(p=>p.sid===sid);if(!src)return;
+ const anon=G&&G.anonUntil>now();
+ const msg={t:'chat',from:anon?'???':src.name,fsid:anon?null:sid,text,dm:!!to,toName:null,at:now()};
+ if(to){const dst=G?G.P[to]:L().players.find(p=>p.sid===to);if(!dst)return;msg.toName=dst.name;deliver(sid,msg);if(to!==sid)deliver(to,msg);return}
+ const list=G?Object.keys(G.P):L().players.map(p=>p.sid);
+ for(const s of list)deliver(s,msg);
+}
+
+/* ---------- 돌발 사건 ---------- */
+const EVENTS=[
+ {n:'데이터 소실',d:'일부 요원의 정보 카드가 손상되어 사라졌다.',f(G){const vs=shuffle(Object.values(G.P).filter(p=>p.cls!=='SURVIVOR'&&p.cards.length)).slice(0,Math.max(2,Math.round(G.N/4)));for(const p of vs){const c=pick(p.cards);p.cards=p.cards.filter(x=>x!==c);plog(p,`[돌발] 데이터 소실! ${cardLabel(c)} 카드를 잃었습니다.`,'bad')}}},
+ {n:'보안 락다운',d:'20초 동안 정보 전달과 거래가 차단된다.',f(G){G.lockUntil=now()+20000/SPEED}},
+ {n:'통신 교란',d:'25초 동안 채팅 발신자가 숨겨진다.',f(G){G.anonUntil=now()+25000/SPEED}},
+ {n:'데이터 누출',d:'숨겨진 정보 하나가 모두에게 공개되었다.',f(G){const open=[];G.sys.forEach(s=>s.slots.forEach((sl,q)=>{if(!sl.f&&!G.leaks.some(l=>l.s===s.i&&l.q===q))open.push([s.i,q])}));if(!open.length)return;const [s,q]=pick(open);G.leaks.push({s,q,v:G.sys[s].slots[q].v});hlog(`[누출] ${sysName(s)} #${q+1} = ${G.sys[s].slots[q].v}`)}},
+ {n:'냉각수 누수',d:'시설 무결성이 6% 감소했다.',f(G){G.integ=Math.max(1,G.integ-6)}},
+ {n:'보급 투하',d:'모든 요원에게 크레딧 +2.',f(G){Object.values(G.P).forEach(p=>p.credits+=2)}},
+ {n:'시스템 재부팅',d:'모든 요원의 탐색·감시 쿨다운이 초기화되었다.',f(G){Object.values(G.P).forEach(p=>{p.cds.search=0;p.cds.watch=0})}}
+];
+function fireEvent(){const G=HOST.G;const e=pick(EVENTS);e.f(G);G.lastEvent={n:e.n,d:e.d,at:now()};hlog(`[돌발 사건] ${e.n}: ${e.d}`)}
+
+/* ---------- 틱: 단계 진행, 사건, 봇 ---------- */
+function hostTick(){
+ const G=HOST.G;
+ if(G&&G.ph<4){
+  const t=now();
+  while(G.ph<4&&t>=G.ends[G.ph]){
+   G.ph++;
+   if(G.ph===1){for(const p of Object.values(G.P))if(!p.job){p.job=p.choices[0];plog(p,`직책 자동 선택: ${JOB[p.job.id].n}`)}hlog('정보 거래 단계 시작.')}
+   else if(G.ph===2)hlog('시설 복구 단계 시작. 정보를 제출하세요!');
+   else if(G.ph===3)hlog('최종 경쟁 단계. 오류 피해 증가, 고발이 가능합니다.');
+   else if(G.ph===4){hostEnd(G.sys.every(s=>s.done));return}
+   HOST.dirty=true;
+  }
+  if(G.ph>=1&&t>=G.evAt){fireEvent();G.evAt=t+((G.mode*60000/SPEED)/7)*(0.75+Math.random()*0.5);HOST.dirty=true}
+  for(const o of Object.values(G.offers))if(o.exp<t){delete G.offers[o.id];plog(G.P[o.from],'거래 제안이 만료되었습니다.');HOST.dirty=true}
+  for(const p of Object.values(G.P)){if(!p.bot)continue;if(!(G.botT[p.sid]>t)){G.botT[p.sid]=t+(2200+rnd(3000))/SPEED;try{botAct(p)}catch(e){console.error(e)}}}
+ }
+ if(HOST.dirty)hostBroadcastState();
+}
+
+/* ---------- 봇 ---------- */
+function botAct(b){
+ const G=HOST.G;const A=a=>hostAct(b.sid,a);
+ if(G.ph===0){if(!b.job)A({type:'pickJob',idx:rnd(2)});return}
+ const others=Object.values(G.P).filter(p=>p!==b);
+ for(const o of Object.values(G.offers)){
+  if(o.to!==b.sid)continue;
+  if(Math.random()<0.7){
+   let c=null;if(o.wantCard){const pool=b.cards.filter(x=>o.wantSys==null||x.s===o.wantSys);c=pick(pool);if(!c){A({type:'respond',id:o.id,accept:false});continue}}
+   if(o.wantCr>b.credits){A({type:'respond',id:o.id,accept:false});continue}
+   A({type:'respond',id:o.id,accept:true,cardId:c?.id});
+  }else A({type:'respond',id:o.id,accept:false});
+  return;
+ }
+ b.cards.filter(c=>c.ver===false||G.sys[c.s].slots[c.q].f).forEach(c=>A({type:'discard',cardId:c.id}));
+ if(G.ph>=2){
+  const open=b.cards.filter(c=>!G.sys[c.s].slots[c.q].f);
+  const known=open.find(c=>c.ver===true||G.leaks.some(l=>l.s===c.s&&l.q===c.q&&l.v===c.v));
+  if(known&&Math.random()<0.85)return A({type:'submit',cardId:known.id});
+  const unv=open.filter(c=>c.ver==null);
+  if(unv.length&&b.credits>=costOf(b,'verify')&&Math.random()<0.6)return A({type:'verify',cardId:pick(unv).id});
+  if(unv.length&&Math.random()<(G.ph===3?0.5:0.25))return A({type:'submit',cardId:pick(unv).id});
+ }
+ const r=Math.random();const t=pick(others);
+ if(r<0.28&&b.cards.length&&G.lockUntil<now()){const c=pick(b.cards);const lie=b.forge>0&&!c.enc&&Math.random()<(b.cls==='JAMMER'?0.35:0.1);return A({type:'send',to:t.sid,cardId:c.id,val:lie?(c.v+1+rnd(9))%10:null})}
+ if(r<0.45&&b.cards.length&&G.lockUntil<now()){const c=pick(b.cards);return A({type:'offer',to:t.sid,giveCard:c.id,wantCard:true,wantSys:Math.random()<0.5?rnd(G.k):null,giveCr:0,wantCr:0})}
+ if(r<0.6&&b.cds.search<now()&&b.credits>=costOf(b,'search'))return A({type:'search'});
+ if(r<0.68){const u=b.cards.find(c=>c.ver==null);if(u&&b.credits>=costOf(b,'verify')+2)return A({type:'verify',cardId:u.id})}
+ if(r<0.72){const e=b.cards.find(c=>c.enc);if(e&&b.credits>=4)return A({type:'decrypt',cardId:e.id})}
+ if(r<0.76&&b.credits>=4)return A({type:'watch',target:t.sid});
+ if(r<0.8&&G.ph===3&&!b.accused&&Math.random()<0.5)return A({type:'accuse',target:t.sid});
+ if(r<0.86){const c=pick(b.cards);const lines=c?[`${sysName(c.s)} #${c.q+1} 정보 있음. 거래할 사람?`,`${sysName(c.s)} 쪽 값 아는 사람?`,`${t.name}, 협력하자.`,`${t.name} 정보 믿어도 되나?`,`누가 거짓말하고 있어.`]:['정보가 필요하다.'];hostChat(b.sid,pick(lines),null)}
+}
+
+/* ---------- 직책 판정 ---------- */
+function rank1(G,p,fn){const mine=fn(p);const max=Math.max(...Object.values(G.P).map(fn));return {mine,max,top:mine>0&&mine>=max}}
+function evalJob(G,p,final){
+ const j=p.job||p.choices[0];const st=p.st;const id=j.id;const ratio=(a,b)=>clamp(a/b,0,1);
+ const restored=s=>!!G.sys[s]?.done;
+ switch(id){
+ case 'perfect':{const r=rank1(G,p,x=>x.st.valid);return r.top?1:(r.max?r.mine/r.max*0.9:0)}
+ case 'devote':return ratio(st.given,3);
+ case 'architect':return ratio(st.sysValid.size,G.k);
+ case 'helper':return ratio(st.helped.size,2);
+ case 'pioneer':return st.firstSys>=1?1:0;
+ case 'mediator':return st.mediate>=1?1:0;
+ case 'guardian':{const h=p.cards.some(c=>c.s===j.ts);return (h?0.5:0)+(restored(j.ts)?0.5:0)}
+ case 'vanguard':return st.vanguard?1:0;
+ case 'collector':{const r=rank1(G,p,x=>x.st.acq[j.ts]||0);return r.top&&r.mine>=2?1:(r.max?r.mine/r.max*0.9:0)}
+ case 'recorder':return ratio(st.recvFrom.size,3);
+ case 'analyst':return ratio(st.falseFound,2);
+ case 'decoder':return ratio(Math.min(st.decrypts,2),2)*0.5+(st.decValid>=1?0.5:0);
+ case 'seeker':return ratio(st.searchFound,3);
+ case 'appraiser':return ratio(st.verRecv,3);
+ case 'courier':return ratio(st.giveTo.size,3);
+ case 'monopolist':{const r=rank1(G,p,x=>x.cards.filter(c=>c.s===j.ts).length);return r.top?1:(r.max?r.mine/r.max*0.9:0)}
+ case 'manipulator':return st.forgedProp>=1?1:0;
+ case 'traitor':return ratio(st.forgedTrade,2);
+ case 'agitator':return ratio(st.contra,2);
+ case 'forger':return ratio(st.forgedSub,2);
+ case 'deceiver':{const set=new Set();for(const x of Object.values(G.P)){if(x===p)continue;if(x.cards.some(c=>c.forgedBy===p.sid&&c.ver==null))set.add(x.sid)}return ratio(set.size,2)}
+ case 'double':return st.double?1:0;
+ case 'swindler':return ratio(st.adv,2);
+ case 'demagogue':return ratio(st.subByOthers,3);
+ case 'observer':return st.valid<=1?ratio(st.watches+st.verifies+st.traces,3):0;
+ case 'watcher':return ratio(st.watchT,3);
+ case 'judge':{if(!p.accused)return 0;return G.P[p.accused]?.st.forgedSent>0?1:0}
+ case 'broker':return ratio(st.partners.size,3);
+ case 'conductor':{const o=G.orders[p.sid];if(!o)return 0;let m=0;for(let i=0;i<2;i++){if(G.order[i]!=null&&G.order[i]===o[i])m++;else break}return m/2}
+ case 'prophet':return ratio(st.predOk,2);
+ case 'tracker':return ratio(st.traces,3);
+ case 'bystander':return st.trades===0&&st.valid===0?(final?(G.success?1:0):0.5):0;
+ case 'opportunist':return ratio(st.recvValid,2);
+ case 'survivalist':{const n=p.cards.filter(c=>c.core).length;return n>=2?(final?1:0.5):n/2*0.5}
+ case 'ambitious':{const r=rank1(G,p,x=>x.st.validBySys[j.ts]||0);return r.top?1:(r.max?r.mine/r.max*0.9:0)}
+ case 'liquidator':return st.liquidated?1:(st.partners.has(j.tp)?0.5:0);
+ case 'buffer':{const s=G.sys[j.ts];if(!s)return 0;if(s.err>0)return 0;return s.done?1:0.5}
+ case 'gambler':return ratio(st.unverValid,3);
+ case 'hermit':return (st.trades+st.sends)<=1?(st.valid>=1?1:0.5):0;
+ case 'returner':return st.coreLate>=1?1:0;
+ }
+ return 0;
+}
+function jobText(G,j){let d=JOB[j.id].d;if(j.tp)d=d.replaceAll('{P}',G.P[j.tp]?.name||'?');if(j.ts!=null)d=d.replaceAll('{S}',G.sys[j.ts]?.n||'?');return d}
+
+/* ---------- 종료와 점수 ---------- */
+function hostEnd(success){
+ const G=HOST.G;if(G.ph>=4&&G.result)return;
+ G.ph=4;G.success=!!success;
+ const rows=Object.values(G.P).map(p=>{
+  const prog=evalJob(G,p,true);const done=prog>=1;
+  const accOk=p.accused?(G.P[p.accused]?.st.forgedSent>0):null;
+  const parts={job:done?40:Math.round(prog*20),valid:p.st.valid*5,wrong:-p.st.wrong*3,credits:p.credits,acc:accOk==null?0:(accOk?8:-4)};
+  const score=Object.values(parts).reduce((a,b)=>a+b,0);
+  return {sid:p.sid,name:p.name,bot:p.bot,cls:CLASSES[p.cls].n,job:JOB[(p.job||p.choices[0]).id].n,jobDesc:jobText(G,p.job||p.choices[0]),done,prog,parts,score,forged:p.st.forgedSent,valid:p.st.valid,wrong:p.st.wrong,trades:p.st.trades,falseFound:p.st.falseFound,accOk};
+ }).sort((a,b)=>b.score-a.score);
+ const winner=G.success&&rows.length?rows[0].sid:null;
+ G.result={success:G.success,rows,winner,integ:G.integ,restored:G.sys.filter(s=>s.done).length,k:G.k};
+ hlog(G.success?'게임 종료: 시설 복구 성공.':'게임 종료: 시설 복구 실패. 전원 패배.');
+ HOST.dirty=true;hostBroadcastState();
+}
+function hostBackToLobby(){
+ const G=HOST.G;const l=L();
+ if(G){l.players=Object.values(G.P).filter(p=>p.bot||p.on).map(p=>({sid:p.sid,net:p.net,name:p.name,bot:p.bot,rank:p.rank}))}
+ HOST.G=null;hostBroadcastLobby();showScreen('lobby');renderLobby();
+}
+
+/* ---------- 상태 전송 (각자에게 보여도 되는 정보만) ---------- */
+function pubView(G){
+ return {ph:G.ph,ends:G.ends,t0:G.t0,mode:G.mode,k:G.k,integ:G.integ,now:now(),
+  sys:G.sys.map(s=>({n:s.n,e:s.e,i:s.i,err:s.err,done:s.done,slots:s.slots.map(sl=>({f:sl.f,v:sl.f?sl.v:null}))})),
+  players:Object.values(G.P).map(p=>({sid:p.sid,name:p.name,bot:p.bot,on:p.on,rank:p.rank,n:p.cards.length,accused:p.accused?G.P[p.accused]?.name:null})),
+  log:G.log.slice(-50),lock:G.lockUntil,anon:G.anonUntil,ev:G.lastEvent,leaks:G.leaks,
+  orders:Object.entries(G.orders).map(([s,o])=>({name:G.P[s].name,o})),order:G.order,result:G.result,success:G.success};
+}
+function meView(G,p){
+ const j=p.job;
+ return {sid:p.sid,name:p.name,cls:p.cls,credits:p.credits,forge:p.forge,cds:p.cds,pred:p.pred,accused:p.accused,blocked:[...p.blocked],
+  costs:{verify:costOf(p,'verify'),search:costOf(p,'search'),watch:costOf(p,'watch'),decrypt:2,trace:1,predict:1},
+  cards:p.cards.map(c=>({id:c.id,s:c.s,q:c.q,v:c.enc?null:c.v,enc:c.enc,core:c.core,ver:c.ver,k:c.src.k,from:c.src.from?G.P[c.src.from]?.name:null})),
+  choices:j?null:p.choices.map(ch=>({n:JOB[ch.id].n,c:JOB_CATS[JOB[ch.id].c],d:jobText(G,ch)})),
+  job:j?{n:JOB[j.id].n,c:JOB_CATS[JOB[j.id].c],d:jobText(G,j),prog:evalJob(G,p,false),ts:j.ts,tp:j.tp}:null,
+  offers:Object.values(G.offers).filter(o=>o.from===p.sid||o.to===p.sid).map(o=>({id:o.id,out:o.from===p.sid,fromName:G.P[o.from].name,toName:G.P[o.to].name,giveLabel:o.giveLabel,giveCr:o.giveCr,wantCard:o.wantCard,wantSys:o.wantSys,wantCr:o.wantCr,exp:o.exp,forgedOut:o.from===p.sid&&o.giveVal!=null})),
+  trust:Object.fromEntries(Object.values(G.P).filter(x=>x!==p).map(x=>{const t=p.trust[x.sid];return [x.sid,{s:trustScore(t),ok:t?.ok||0,bad:t?.bad||0,tr:t?.trades||0,br:t?.broken||0}]})),
+  plog:p.plog.slice(-40),
+  st:{valid:p.st.valid,wrong:p.st.wrong,trades:p.st.trades,given:p.st.given}};
+}
+let lastSend=0;
+function hostBroadcastState(){
+ const G=HOST.G;if(!G)return;
+ if(now()-lastSend<180&&G.ph<4){return}
+ lastSend=now();HOST.dirty=false;
+ const pub=pubView(G);
+ for(const p of Object.values(G.P)){if(p.bot||!p.on)continue;deliver(p.sid,{t:'state',pub,me:meView(G,p)})}
+}
+
+/* ============================================================
+   클라이언트
+   ============================================================ */
+const NET=new Net();
+const C={isHost:false,hostNet:null,mySid:null,lobby:null,pub:null,me:null,chat:[],offset:0,seenLog:0,selCard:null,selPlayer:null,joined:false,resultSaved:false,lastEv:null};
+NET.on('msg',(m,from)=>{if(C.isHost)hostOnPeerMsg(m,from);else clientMsg(m,from)});
+NET.on('join',peer=>{if(!C.isHost&&!C.hostNet)NET.send({t:'hello',name:PROF.name,rank:rankOf(PROF.xp)},peer)});
+NET.on('leave',peer=>{if(C.isHost)hostOnPeerLeave(peer);else if(peer===C.hostNet)$('#discon').classList.add('on')});
+
+function clientMsg(m,from){
+ if(!m||typeof m!=='object')return;
+ if(!C.isHost&&C.hostNet&&from!==C.hostNet)return;
+ switch(m.t){
+ case 'lobby':C.hostNet=from;C.lobby=m.lobby;C.mySid=m.you;C.pub=null;C.me=null;C.resultSaved=false;$('#result').classList.remove('on');showScreen('lobby');renderLobby();break;
+ case 'reject':if(!C.isHost){$('#homeMsg').textContent=m.reason;showScreen('home');setTimeout(()=>location.reload(),2500)}break;
+ case 'state':
+  if(!C.isHost&&!C.hostNet)C.hostNet=from;
+  C.offset=m.pub.now-now();C.pub=m.pub;C.me=m.me;C.mySid=m.me.sid;
+  if(!$('#game').classList.contains('on')){C.chat=C.chat.filter(x=>x.sys);showScreen('game');buildChatTargets()}
+  scheduleRender();break;
+ case 'chat':C.chat.push(m);if(C.chat.length>150)C.chat.shift();renderChat();break;
+ }
+}
+function act(a){if(C.isHost)hostAct(C.mySid,a);else NET.send({t:'act',a},C.hostNet)}
+function sendChat(text,to){if(C.isHost)hostChat(C.mySid,text,to||null);else NET.send({t:'chat',text,to:to||null},C.hostNet)}
+const tnow=()=>now()+C.offset;
+
+/* ---------- 화면 전환 ---------- */
+function showScreen(id){for(const s of ['home','lobby','game'])$('#'+s).classList.toggle('on',s===id)}
+function renderHome(){
+ $('#inName').value=PROF.name||'';
+ const r=rankOf(PROF.xp),nx=RANKS[r+1];
+ const pct=nx?((PROF.xp-RANKS[r].xp)/(nx.xp-RANKS[r].xp)*100):100;
+ const acc=PROF.valid+PROF.wrong?Math.round(PROF.valid/(PROF.valid+PROF.wrong)*100)+'%':'-';
+ $('#recBox').innerHTML=`<div class="row" style="justify-content:space-between"><b>RANK ${r+1} · ${RANKS[r].n} <span class="dim">(${RANKS[r].k})</span></b><span class="mono dim">${PROF.xp} XP${nx?' / '+nx.xp:''}</span></div>
+ <div class="rankbar"><i style="width:${pct}%"></i></div>
+ <div class="stats" style="margin-top:8px"><span>게임 <b>${PROF.games}</b></span><span>최후의 1인 <b>${PROF.wins}</b></span><span>복구 성공 <b>${PROF.success}</b></span><span>정보 정확도 <b>${acc}</b></span><span>거래 <b>${PROF.trades}</b></span><span>거짓 식별 <b>${PROF.falseFound}</b></span><span>고발 적중 <b>${PROF.accOk}</b></span><span>경험한 직책 <b>${new Set(PROF.jobs).size}</b>/40</span></div>`;
+ const h=location.hash.slice(1);if(h&&/^[A-Z0-9]{4,8}$/i.test(h))$('#inCode').value=h.toUpperCase();
+}
+function getName(){const n=$('#inName').value.trim().slice(0,12);if(!n){$('#homeMsg').textContent='요원 이름을 입력하세요.';$('#inName').focus();return null}PROF.name=n;saveProfile();return n}
+async function doConnect(code){
+ $('#homeMsg').textContent=$('#inLocal').checked?'로컬 채널에 연결 중…':'P2P 네트워크(Trystero)에 연결 중…';
+ try{await NET.connect(code,$('#inLocal').checked)}catch(e){console.error(e);$('#homeMsg').textContent='연결 실패: 인터넷 연결을 확인하거나 로컬 테스트 모드를 사용하세요. ('+(e.message||e)+')';throw e}
+}
+$('#btnCreate').onclick=async()=>{
+ const n=getName();if(!n)return;const code=rid(5);
+ try{await doConnect(code)}catch(e){return}
+ C.isHost=true;C.mySid='P1';hostInitLobby(code,n);
+ history.replaceState(null,'','#'+code);
+ showScreen('lobby');renderLobby();
+};
+$('#btnJoin').onclick=async()=>{
+ const n=getName();if(!n)return;const code=$('#inCode').value.trim().toUpperCase();if(!code){$('#homeMsg').textContent='방 코드를 입력하세요.';return}
+ try{await doConnect(code)}catch(e){return}
+ C.isHost=false;history.replaceState(null,'','#'+code);
+ $('#homeMsg').textContent='방을 찾는 중… (상대가 같은 코드로 방을 만들었는지 확인하세요)';
+ setTimeout(()=>{if(!C.hostNet)$('#homeMsg').textContent='아직 방을 찾지 못했어요. 코드가 맞는지, 호스트가 방을 열어 두었는지 확인하세요. 계속 기다리는 중…'},15000);
+};
+$('#inCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('#btnJoin').click()});
+
+/* ---------- 로비 ---------- */
+function renderLobby(){
+ const lb=C.isHost?hostLobbyView():C.lobby;if(!lb)return;
+ $('#lbCode').textContent=lb.code;
+ $('#lbNet').textContent=NET.local?'로컬 테스트 모드: 같은 브라우저의 다른 탭에서 같은 코드로 참가하세요.':'P2P 모드: 친구가 이 HTML 파일을 열고 같은 방 코드로 참가하면 연결됩니다.';
+ $('#lbCount').textContent=`${lb.players.length}/20`;
+ $('#lbPlayers').innerHTML=lb.players.map(p=>`<div class="pcard"><div><b>${esc(p.name)}</b>${p.sid===lb.hostSid?'<span class="tag am">호스트</span>':''}${p.bot?'<span class="tag">봇</span>':''}${p.sid===C.mySid?'<span class="tag gr">나</span>':''}<div class="dim" style="font-size:11px">RANK ${p.rank+1} · ${RANKS[p.rank].n}</div></div>${C.isHost&&p.sid!==lb.hostSid?`<button class="sm warn" data-kick="${p.sid}">✕</button>`:''}</div>`).join('');
+ $('#lbHost').style.display=C.isHost?'':'none';$('#lbGuest').style.display=C.isHost?'none':'';
+ if(C.isHost){$('#lbMode').value=lb.mode;$('#btnStart').disabled=lb.players.length<3;$('#btnBot').disabled=lb.players.length>=20}
+ else $('#lbGuest').textContent=`호스트가 게임을 시작하기를 기다리는 중… (플레이 시간 ${lb.mode}분)`;
+}
+$('#lbPlayers').addEventListener('click',e=>{const b=e.target.closest('[data-kick]');if(b&&C.isHost)hostRemove(b.dataset.kick)});
+$('#lbMode').onchange=e=>{if(!C.isHost)return;L().mode=+e.target.value;hostBroadcastLobby()};
+$('#btnBot').onclick=()=>C.isHost&&hostAddBot();
+$('#btnStart').onclick=()=>C.isHost&&hostStartGame();
+$('#btnCopy').onclick=async()=>{const code=$('#lbCode').textContent;try{await navigator.clipboard.writeText(code);toast('방 코드를 복사했어요: '+code,'good')}catch(e){toast('복사가 막혔어요. 코드를 직접 알려주세요: '+code)}};
+$('#btnLeave').onclick=()=>{location.hash='';location.reload()};
+
+/* ---------- 게임 화면 렌더링 ---------- */
+const HC=new WeakMap();function setHTML(el,h){if(HC.get(el)===h)return;HC.set(el,h);el.innerHTML=h}
+const H=sel=>({set h(v){setHTML($(sel),v)}});
+let rq=false;function scheduleRender(){if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;renderGame()})}
+setInterval(()=>{if(C.pub&&$('#game').classList.contains('on'))renderTimer()},250);
+function renderTimer(){
+ const P=C.pub;const t=tnow();
+ if(P.ph>=4){$('#timer').textContent='종료';return}
+ const left=P.ends[P.ph]-t;const total=P.ends[3]-t;
+ $('#timer').textContent=fmt(total);$('#timer').classList.toggle('hot',total<60000);
+ H('#steps').h=PHASES.map((x,i)=>`<div class="step ${i===P.ph?'cur':i<P.ph?'past':''}" title="${esc(x.d)}">STEP 0${i+1} · ${x.n}${i===P.ph?` <span class="mono">${fmt(left)}</span>`:''}</div>`).join('');
+ const lock=P.lock>t,anon=P.anon>t;
+ H('#statusLine').h=`<span>${esc(PHASES[P.ph].d)}</span>${lock?`<span style="color:var(--mg)">🔒 보안 락다운 ${fmt(P.lock-t)}</span>`:''}${anon?`<span style="color:var(--am)">📡 통신 교란 ${fmt(P.anon-t)}</span>`:''}`;
+ document.querySelectorAll('[data-exp]').forEach(e=>e.textContent=fmt(+e.dataset.exp-t));
+ const me=C.me;if(me){const sc=me.cds.search>t?fmt(me.cds.search-t):'',wc=me.cds.watch>t?fmt(me.cds.watch-t):'';const b1=$('#abSearch');if(b1)b1.textContent=`탐색 (${me.costs.search}cr)${sc?' · '+sc:''}`;}
+}
+function renderGame(){
+ const P=C.pub,me=C.me;if(!P||!me)return;
+ renderTimer();
+ // 시설
+ $('#integTxt').textContent=P.integ+'%';$('#integBar').style.width=P.integ+'%';$('#integBar').classList.toggle('low',P.integ<40);
+ const restored=P.sys.filter(s=>s.done).length;
+ H('#facStatus').h=P.success?'<span style="color:var(--gr)">★ 시설 복구 성공 — 개인전 진행</span>':`복구 진행 중 · ${restored}/${P.k} 시스템`;
+ const tgt=me.job?.ts;
+ H('#mods').h=P.sys.map(s=>`<div class="mod ${s.done?'done':''} ${tgt===s.i?'tgt':''}"><h3><span><span class="ic">${s.i===undefined?'':SYS_DEF[s.i].ic}</span> ${s.n} <span class="dim mono" style="font-size:10px">${s.e}</span></span>${s.done?'<span class="tag gr">ONLINE</span>':'<span class="tag rd">OFFLINE</span>'}</h3>
+  <div class="slots">${s.slots.map((sl,q)=>{const lk=P.leaks.find(l=>l.s===s.i&&l.q===q);return `<div class="slot ${sl.f?'f':lk?'leak':''} mono"><small>#${q+1}</small>${sl.f?sl.v:lk?lk.v:'·'}</div>`}).join('')}</div>
+  <div class="modfoot"><span>오류 ${s.err}회</span><span>${s.slots.filter(x=>x.f).length}/4</span></div></div>`).join('');
+ // 이벤트 배너
+ if(P.ev&&P.ev.at!==C.lastEv){C.lastEv=P.ev.at;const b=$('#evbanner');b.textContent=`⚠ 돌발 사건 · ${P.ev.n}: ${P.ev.d}`;b.classList.remove('on');void b.offsetWidth;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('on'),6000)}
+ // 플레이어 목록
+ H('#players').h=P.players.map(p=>{
+  const isMe=p.sid===me.sid;const t=me.trust[p.sid];const col=!t?'':t.s>=65?'var(--gr)':t.s>=40?'var(--am)':'var(--mg)';
+  const blocked=me.blocked.includes(p.sid);
+  return `<div class="prow ${C.selPlayer===p.sid?'sel':''}" data-p="${p.sid}">
+   <div class="nm"><span class="row" style="gap:6px"><span class="dot ${p.on?'':'off'}"></span><b>${esc(p.name)}</b>${isMe?'<span class="tag gr">나</span>':''}${p.bot?'<span class="tag">봇</span>':''}${me.job?.tp===p.sid?'<span class="tag am">목표</span>':''}${blocked?'<span class="tag rd">차단</span>':''}</span><span class="dim" style="font-size:11px">🃏${p.n}</span></div>
+   ${isMe?`<div class="trust">RANK ${p.rank+1} · ${RANKS[p.rank].n}</div>`:`<div class="trust">신뢰 ${t.s}<span class="tbar"><i style="width:${t.s}%;background:${col}"></i></span> · 이행 ${t.ok} · 오류 ${t.bad} · 거래 ${t.tr} · 파기 ${t.br}</div>
+   <div class="acts"><button class="sm" data-a="offer">⇄ 거래</button><button class="sm" data-a="watch">👁 감시</button><button class="sm" data-a="predict">🔮 예측</button><button class="sm" data-a="dm">✉ 귓속말</button><button class="sm ${blocked?'':'warn'}" data-a="block">${blocked?'차단 해제':'⛔ 차단'}</button>${P.ph===3&&!me.accused?'<button class="sm warn" data-a="accuse">⚖ 고발</button>':''}</div>`}
+   ${p.accused?`<div class="trust" style="color:var(--mg)">⚖ ${esc(p.accused)} 고발</div>`:''}
+  </div>`}).join('');
+ // 공개 기록
+ H('#publog').h=P.log.slice().reverse().map(l=>`<div class="logline"><span class="t mono">${fmt(l.t-P.t0)}</span>${esc(l.m)}</div>`).join('');
+ // 내 정보
+ const cls=CLASSES[me.cls];
+ H('#mebox').h=`<div class="row" style="justify-content:space-between"><b style="font-size:16px">${esc(me.name)}</b><span class="tag">${cls.n}</span></div>
+  <div class="dim" style="font-size:12px">${cls.d}</div>
+  <div class="stats"><span>💰 크레딧 <b>${me.credits}</b></span><span>🎭 위조 토큰 <b>${me.forge}</b></span><span>✅ 유효 제출 <b>${me.st.valid}</b></span><span>❌ 오류 <b>${me.st.wrong}</b></span></div>
+  ${me.pred?`<div class="dim" style="font-size:12px;margin-top:4px">🔮 예측 대기: ${esc(P.players.find(x=>x.sid===me.pred.target)?.name)} → ${ACT_TYPES[me.pred.act]}</div>`:''}`;
+ if(me.job){
+  const pc=Math.round(me.job.prog*100);
+  H('#jobbox').h=`<div class="dim" style="font-size:11px">비밀 직책 · ${esc(me.job.c)}</div><div class="jn">${esc(me.job.n)} ${pc>=100?'<span class="tag gr">달성</span>':''}</div><div style="font-size:13px">${esc(me.job.d)}</div><div class="prog"><i style="width:${pc}%"></i></div>`;
+ }else if(me.choices){
+  H('#jobbox').h=`<div class="dim" style="font-size:11px">비밀 직책을 하나 고르세요 (정보 배분 단계 안에)</div>${me.choices.map((c,i)=>`<div style="margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:7px"><div class="row" style="justify-content:space-between"><b style="color:var(--mg)">${esc(c.n)}</b><span class="dim" style="font-size:11px">${esc(c.c)}</span></div><div style="font-size:12px;margin:4px 0">${esc(c.d)}</div><button class="sm pri" data-pick="${i}">이 직책 선택</button></div>`).join('')}`;
+ }
+ // 카드
+ $('#cardCount').textContent=me.cards.length+'장';
+ const filled=(s,q)=>P.sys[s]?.slots[q]?.f;
+ H('#cards').h=me.cards.length?me.cards.map(c=>{
+  const dead=filled(c.s,c.q);const lk=P.leaks.find(l=>l.s===c.s&&l.q===c.q);
+  const src=c.k==='init'?'초기 배분':c.k==='search'?'탐색':'← '+esc(c.from);
+  return `<div class="card ${C.selCard===c.id?'sel':''} ${c.ver===false?'bad':c.ver===true?'ok':''} ${dead?'dead':''}" data-c="${c.id}">
+  <div class="cl"><div><div><b>${SYS_DEF[c.s].ic} ${P.sys[c.s].n} #${c.q+1}</b>${c.core?'<span class="tag mg">CORE</span>':''}${c.enc?'<span class="tag am">암호화</span>':''}${c.ver===true?'<span class="tag gr">✓ 검증</span>':c.ver===false?'<span class="tag rd">✗ 거짓</span>':''}</div>
+  <div class="meta">${src}${dead?' · 이미 복구된 슬롯':''}${lk&&!dead?` · 누출값 ${lk.v}`:''}</div></div><div class="val mono ${c.enc?'enc':''}">${c.enc?'??':c.v}</div></div>
+  <div class="cacts">
+   <button class="sm pri" data-ca="submit" ${P.ph<2||dead?'disabled':''}>제출</button>
+   <button class="sm" data-ca="send" ${P.ph<1?'disabled':''}>전달</button>
+   <button class="sm" data-ca="verify" ${c.ver!=null?'disabled':''}>검증 ${me.costs.verify}cr</button>
+   ${c.enc?`<button class="sm" data-ca="decrypt">해독 2cr</button>`:''}
+   <button class="sm" data-ca="trace">추적 1cr</button>
+   <button class="sm warn" data-ca="discard">버리기</button>
+  </div></div>`}).join(''):'<div class="dim" style="padding:10px">보유한 정보가 없습니다. 탐색하거나 거래하세요.</div>';
+ // 능력
+ H('#abil').h=`<button id="abSearch" data-ab="search" ${P.ph<1?'disabled':''}>탐색 (${me.costs.search}cr)</button><button data-ab="order">복구 순서 제안</button>`;
+ // 거래
+ H('#offers').h=me.offers.length?me.offers.map(o=>{
+  const give=[o.giveLabel?`카드 [${esc(o.giveLabel)}]`:'',o.giveCr?`${o.giveCr} 크레딧`:''].filter(Boolean).join(' + ');
+  const want=[o.wantCard?`카드 [${o.wantSys==null?'아무 시스템':esc(P.sys[o.wantSys].n)}]`:'',o.wantCr?`${o.wantCr} 크레딧`:''].filter(Boolean).join(' + ');
+  return o.out?`<div class="offer"><b>→ ${esc(o.toName)}</b>에게 제안 <span class="dim mono" data-exp="${o.exp}"></span><div>줌: ${give}${o.forgedOut?' <span class="tag mg">위조</span>':''}</div><div>받음: ${want}</div><div class="oa"><button class="sm warn" data-oc="${o.id}">철회</button></div></div>`
+  :`<div class="offer in"><b>← ${esc(o.fromName)}</b>의 제안 <span class="dim mono" data-exp="${o.exp}"></span><div>상대가 줌: ${give}</div><div>상대가 원함: ${want}</div><div class="oa"><button class="sm pri" data-oa="${o.id}">수락</button><button class="sm warn" data-od="${o.id}">거절</button></div></div>`}).join(''):'<div class="dim">진행 중인 거래가 없습니다. 왼쪽 요원 목록에서 ⇄ 거래를 누르거나 위의 버튼을 쓰세요.<br><br>거래는 서로의 정보 카드(복사본)나 크레딧을 맞바꿉니다. 상대가 위조한 카드를 줄 수도 있어요.</div>';
+ // 개인 기록 + 토스트
+ H('#plog').h=me.plog.slice().reverse().map(l=>`<div class="logline" style="${l.k==='bad'?'color:#ffb3cc':l.k==='good'?'color:#b9ffd8':''}"><span class="t mono">${fmt(l.t-P.t0)}</span>${esc(l.m)}</div>`).join('');
+ for(const l of me.plog){if(l.id>C.seenLog){C.seenLog=l.id;if(tnow()-l.t<8000)toast(l.m,l.k)}}
+ // 결과
+ if(P.ph>=4&&P.result)renderResult();
+}
+function buildChatTargets(){
+ const sel=$('#chatTo');const cur=sel.value;
+ const ps=C.pub?C.pub.players:[];
+ sel.innerHTML='<option value="">전체</option>'+ps.filter(p=>p.sid!==C.mySid).map(p=>`<option value="${p.sid}">귓속말: ${esc(p.name)}</option>`).join('');
+ sel.value=cur;
+}
+function renderChat(){
+ const el=$('#chatlog');const atBottom=el.scrollHeight-el.scrollTop-el.clientHeight<40;
+ el.innerHTML=C.chat.map(m=>m.sys?`<div class="cm sys">${esc(m.text)}</div>`:`<div class="cm ${m.dm?'dm':''}"><b>${esc(m.from)}</b>${m.dm?` <span class="dim">→ ${esc(m.toName)}</span>`:''}: ${esc(m.text)}</div>`).join('');
+ if(atBottom)el.scrollTop=el.scrollHeight;
+}
+function toast(m,k){const d=document.createElement('div');d.className='toast '+(k||'');d.textContent=m;$('#toasts').appendChild(d);setTimeout(()=>d.remove(),4500);while($('#toasts').children.length>5)$('#toasts').firstChild.remove()}
+
+/* ---------- 입력 처리 ---------- */
+$('#chatForm').onsubmit=e=>{e.preventDefault();const t=$('#chatIn').value.trim();if(!t)return;sendChat(t,$('#chatTo').value);$('#chatIn').value=''};
+$('#cards').addEventListener('click',e=>{
+ const b=e.target.closest('[data-ca]');const cd=e.target.closest('[data-c]');if(!cd)return;const id=cd.dataset.c;
+ if(!b){C.selCard=C.selCard===id?null:id;renderGame();return}
+ const c=C.me.cards.find(x=>x.id===id);if(!c)return;
+ const a=b.dataset.ca;
+ if(a==='send')return openSend(c);
+ if(a==='submit')return confirmBox('정보 제출',`<p><b>${esc(C.pub.sys[c.s].n)} #${c.q+1}</b>에 값 <b class="mono">${c.enc?'?? (암호화됨)':c.v}</b>을(를) 제출할까요?</p><p class="dim">틀리면 시설 무결성이 깎이고 내 점수가 -3점이 됩니다. 제출한 카드는 사라집니다.</p>${c.ver==null?'<p style="color:var(--am)">이 카드는 아직 검증하지 않았어요.</p>':''}`,()=>act({type:'submit',cardId:id}));
+ if(a==='discard')return confirmBox('카드 버리기','<p>이 카드를 버릴까요?</p>',()=>act({type:'discard',cardId:id}));
+ act({type:a,cardId:id});
+});
+$('#jobbox').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b)act({type:'pickJob',idx:+b.dataset.pick})});
+$('#players').addEventListener('click',e=>{
+ const row=e.target.closest('[data-p]');if(!row)return;const sid=row.dataset.p;const b=e.target.closest('[data-a]');
+ if(!b){C.selPlayer=C.selPlayer===sid?null:sid;renderGame();return}
+ const p=C.pub.players.find(x=>x.sid===sid);const a=b.dataset.a;
+ if(a==='offer')return openOffer(sid);
+ if(a==='watch')return act({type:'watch',target:sid});
+ if(a==='block')return act({type:'block',target:sid});
+ if(a==='dm'){$('#chatTo').value=sid;$('#chatIn').focus();return}
+ if(a==='predict')return openModal('행동 예측',`<p><b>${esc(p.name)}</b>의 <b>다음 행동</b>을 맞혀 보세요. 맞히면 +3 크레딧 (비용 1).</p><select id="mPred" style="width:100%">${Object.entries(ACT_TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>`,()=>act({type:'predict',target:sid,act:$('#mPred').value}));
+ if(a==='accuse')return confirmBox('위조범 고발',`<p><b>${esc(p.name)}</b>이(가) 게임 중 위조 정보를 퍼뜨렸다고 고발할까요?</p><p class="dim">한 번만 가능. 맞으면 +8점, 틀리면 -4점.</p>`,()=>act({type:'accuse',target:sid}));
+});
+$('#abil').addEventListener('click',e=>{const b=e.target.closest('[data-ab]');if(!b)return;
+ if(b.dataset.ab==='search')act({type:'search'});
+ else if(b.dataset.ab==='order'){const sys=C.pub.sys;openModal('복구 순서 제안',`<p class="dim">모두에게 공개됩니다. 처음 복구할 시스템부터 차례로 고르세요.</p>${sys.map((s,i)=>`<div class="row" style="margin:4px 0"><span style="width:60px">${i+1}순위</span><select class="ordSel" style="flex:1"><option value="">-</option>${sys.map(x=>`<option value="${x.i}">${x.n}</option>`).join('')}</select></div>`).join('')}`,()=>{const o=[...document.querySelectorAll('.ordSel')].map(s=>s.value).filter(v=>v!=='');act({type:'order',order:o})})}
+});
+$('#offers').addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.oc)act({type:'cancel',id:t.dataset.oc});
+ if(t.dataset.od)act({type:'respond',id:t.dataset.od,accept:false});
+ if(t.dataset.oa){const o=C.me.offers.find(x=>x.id===t.dataset.oa);if(!o)return;
+  if(!o.wantCard)return act({type:'respond',id:o.id,accept:true});
+  const pool=C.me.cards.filter(c=>o.wantSys==null||c.s===o.wantSys);
+  if(!pool.length)return toast('상대가 원하는 카드가 없습니다.','bad');
+  openModal('거래 수락',`<p>넘겨줄 카드를 고르세요${o.wantSys!=null?` (${esc(C.pub.sys[o.wantSys].n)} 카드)`:''}.</p><select id="mCard" style="width:100%">${pool.map(c=>`<option value="${c.id}">${cardOpt(c)}</option>`).join('')}</select>${forgeField()}`,()=>act({type:'respond',id:o.id,accept:true,cardId:$('#mCard').value,val:$('#mForge').value}));
+ }
+});
+$('#btnNewOffer').onclick=()=>openOffer(null);
+function cardOpt(c){return `${esc(C.pub.sys[c.s].n)} #${c.q+1} = ${c.enc?'??':c.v}${c.ver===true?' ✓':c.ver===false?' ✗':''}${c.core?' [CORE]':''}`}
+function forgeField(){return `<div class="field"><label for="mForge">보낼 값 (위조 토큰 ${C.me.forge}개 남음)</label><select id="mForge" style="width:100%"><option value="">원본 그대로 보내기 (정직)</option>${C.me.forge>0?[0,1,2,3,4,5,6,7,8,9].map(v=>`<option value="${v}">위조: ${v}(으)로 바꿔 보내기</option>`).join(''):''}</select><div class="dim" style="font-size:11px;margin-top:3px">위조 기록은 상대에게 보이지 않지만, 상대가 검증·제출하면 내 신뢰도가 떨어집니다. 원래 값과 같은 숫자를 고르면 정직한 전달로 처리돼요.</div></div>`}
+function playerOpts(sel){return C.pub.players.filter(p=>p.sid!==C.mySid).map(p=>`<option value="${p.sid}" ${p.sid===sel?'selected':''}>${esc(p.name)}</option>`).join('')}
+function openSend(c){openModal('정보 전달',`<p><b>${cardOpt(c)}</b> 카드의 복사본을 보냅니다. (내 카드는 그대로 남아요)</p><div class="field"><label for="mTo">받는 사람</label><select id="mTo" style="width:100%">${playerOpts(C.selPlayer)}</select></div>${c.enc?'<p class="dim">암호화된 카드는 위조할 수 없어요.</p><input type="hidden" id="mForge" value="">':forgeField()}`,()=>act({type:'send',cardId:c.id,to:$('#mTo').value,val:$('#mForge').value}))}
+function openOffer(to){
+ const me=C.me;const sys=C.pub.sys;
+ openModal('거래 제안',`<div class="field"><label for="mTo">거래 상대</label><select id="mTo" style="width:100%">${playerOpts(to)}</select></div>
+ <h3 style="font-size:14px;margin:12px 0 4px;color:var(--am)">내가 줄 것</h3>
+ <div class="field"><label for="mGive">정보 카드</label><select id="mGive" style="width:100%"><option value="">카드 없음</option>${me.cards.map(c=>`<option value="${c.id}">${cardOpt(c)}</option>`).join('')}</select></div>
+ ${forgeField()}
+ <div class="field"><label for="mGiveCr">크레딧 (보유 ${me.credits})</label><input id="mGiveCr" type="number" min="0" max="${me.credits}" value="0" style="width:100%"></div>
+ <h3 style="font-size:14px;margin:12px 0 4px;color:var(--am)">내가 받을 것</h3>
+ <div class="field"><label for="mWant">정보 카드</label><select id="mWant" style="width:100%"><option value="none">카드 안 받음</option><option value="any" selected>아무 시스템 카드 1장</option>${sys.map(s=>`<option value="${s.i}">${s.n} 카드 1장</option>`).join('')}</select></div>
+ <div class="field"><label for="mWantCr">크레딧</label><input id="mWantCr" type="number" min="0" max="99" value="0" style="width:100%"></div>
+ <p class="dim" style="font-size:12px">상대가 수락하면 즉시 교환됩니다. 상대도 위조 카드를 줄 수 있으니 받은 뒤 검증하세요.</p>`,()=>{
+  const w=$('#mWant').value;
+  act({type:'offer',to:$('#mTo').value,giveCard:$('#mGive').value||null,giveVal:$('#mForge').value,giveCr:+$('#mGiveCr').value||0,wantCard:w!=='none',wantSys:w==='none'||w==='any'?null:+w,wantCr:+$('#mWantCr').value||0});
+ });
+}
+function openModal(title,html,onOk,okLabel){
+ $('#mbox').innerHTML=`<h2>${esc(title)}</h2>${html}<div class="mact"><button id="mCancel">취소</button>${onOk?`<button class="pri" id="mOk">${okLabel||'확인'}</button>`:''}</div>`;
+ $('#modal').classList.add('on');
+ $('#mCancel').onclick=closeModal;if(onOk)$('#mOk').onclick=()=>{onOk();closeModal()};
+}
+function confirmBox(t,h,f){openModal(t,h,f)}
+function closeModal(){$('#modal').classList.remove('on')}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+
+/* ---------- 결과 ---------- */
+function renderResult(){
+ const R=C.pub.result;const me=C.me;
+ const mine=R.rows.find(r=>r.sid===me.sid);
+ if(!C.resultSaved&&mine){
+  C.resultSaved=true;
+  const won=R.winner===me.sid;
+  const xp=Math.max(5,Math.round(mine.score/2))+(R.success?20:0)+(won?40:0);
+  PROF.games++;if(won)PROF.wins++;if(R.success)PROF.success++;PROF.valid+=mine.valid;PROF.wrong+=mine.wrong;PROF.trades+=mine.trades;PROF.falseFound+=mine.falseFound;if(mine.accOk)PROF.accOk++;PROF.jobs.push(mine.job);if(PROF.jobs.length>200)PROF.jobs.shift();
+  const before=rankOf(PROF.xp);PROF.xp+=xp;saveProfile();C.xpGain={xp,up:rankOf(PROF.xp)>before};
+ }
+ const r=rankOf(PROF.xp);
+ $('#rbox').innerHTML=`<div class="dim" style="font-size:12px;letter-spacing:.1em">게임 종료 · 시스템 ${R.restored}/${R.k} 복구 · 무결성 ${R.integ}%</div>
+ <h1 class="glitch" style="color:${R.success?'var(--gr)':'var(--mg)'}">${R.success?'시설 복구 성공':'시설 복구 실패 — 전원 패배'}</h1>
+ <p>${R.success?`최후의 1인: <b style="color:var(--am);font-size:18px">${esc(R.rows[0].name)}</b>${R.winner===me.sid?' — 당신입니다!':''}`:'개인 목표와 상관없이 모두 패배했습니다. 협력이 부족했어요.'}</p>
+ <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>요원</th><th>직책 · 목표</th><th>직책</th><th>제출</th><th>오류</th><th>크레딧</th><th>고발</th><th>위조 횟수</th><th>총점</th></tr></thead><tbody>
+ ${R.rows.map((x,i)=>`<tr class="${R.success&&i===0?'win':''}"><td>${i+1}</td><td><b>${esc(x.name)}</b>${x.bot?' <span class="tag">봇</span>':''}${x.sid===me.sid?' <span class="tag gr">나</span>':''}<div class="dim" style="font-size:11px">${esc(x.cls)}</div></td><td><b style="color:var(--mg)">${esc(x.job)}</b> ${x.done?'<span class="tag gr">달성</span>':`<span class="dim">${Math.round(x.prog*100)}%</span>`}<div class="dim" style="font-size:11px;max-width:260px">${esc(x.jobDesc)}</div></td><td>${x.parts.job}</td><td>${x.parts.valid}</td><td>${x.parts.wrong}</td><td>${x.parts.credits}</td><td>${x.accOk==null?'-':x.accOk?'+8':'-4'}</td><td>${x.forged}</td><td><b style="font-size:16px">${x.score}</b></td></tr>`).join('')}
+ </tbody></table></div>
+ <p class="dim" style="font-size:12px">점수 = 직책 달성 40점(미달성 시 진행도×20) + 유효 제출×5 − 오류×3 + 남은 크레딧 + 고발(+8/−4). 시설 복구에 실패하면 점수와 관계없이 전원 패배.</p>
+ ${C.xpGain?`<p>획득 경험치 <b style="color:var(--cy)">+${C.xpGain.xp} XP</b> · 현재 RANK ${r+1} ${RANKS[r].n}${C.xpGain.up?' <span class="tag am">승급!</span>':''}</p>`:''}
+ <div class="row" style="justify-content:flex-end;margin-top:12px">${C.isHost?'<button class="pri" id="btnAgain">로비로 돌아가기</button>':'<span class="dim">호스트가 로비로 돌아가면 다음 판을 할 수 있어요.</span>'}<button id="btnHome">처음 화면</button></div>`;
+ $('#result').classList.add('on');
+ const ba=$('#btnAgain');if(ba)ba.onclick=()=>{$('#result').classList.remove('on');C.resultSaved=false;C.xpGain=null;hostBackToLobby()};
+ $('#btnHome').onclick=()=>{location.hash='';location.reload()};
+}
+
+/* ---------- 도움말 ---------- */
+const HELP=`<div class="help">
+<h3>목표</h3><p>모두가 힘을 합쳐 제한 시간 안에 시설의 모든 시스템을 복구해야 합니다. <b>복구에 실패하면 전원 패배</b>. 복구에 성공하면 그때부터 개인전: 비밀 직책 달성과 점수로 <b>최후의 1인</b>을 가립니다.</p>
+<h3>정보 카드</h3><ul><li>시스템마다 슬롯 4개가 있고, 슬롯마다 정답 숫자(0~9)가 하나 있습니다.</li><li>카드에는 "어느 시스템의 몇 번 슬롯 = 몇"이 적혀 있습니다. 하지만 <b>일부는 처음부터 오류</b>이고, 남에게 받은 카드는 <b>위조</b>되었을 수 있습니다.</li><li><b>암호화</b> 카드는 값이 ??로 보입니다. 해독(2cr)하거나 그대로 제출하는 도박을 할 수 있습니다.</li><li><b>CORE</b> 표시는 일부 직책 목표와 관련된 핵심 카드입니다.</li></ul>
+<h3>할 수 있는 행동</h3><ul><li><b>전달</b>: 카드 복사본을 보냅니다. 값을 바꿔 위조할 수도 있습니다 (위조 토큰 소모).</li><li><b>거래</b>: 카드·크레딧을 맞교환. 약속은 시스템이 강제하지 않습니다.</li><li><b>검증</b>: 카드가 진짜인지 확인 (크레딧 소모). <b>탐색</b>: 시설에서 새 정보 발견 (가끔 오류).</li><li><b>감시</b>: 상대의 최근 행동 엿보기. <b>추적</b>: 카드가 거쳐 온 경로 확인. <b>예측</b>: 상대의 다음 행동 맞히기.</li><li><b>제출</b>(STEP 03부터): 맞으면 슬롯 복구 +5점, 틀리면 무결성 감소 −3점. 제출한 카드는 사라집니다.</li><li><b>고발</b>(STEP 04): 위조범을 지목. 맞으면 +8, 틀리면 −4.</li><li><b>차단</b>: 상대와의 관계를 끊습니다.</li></ul>
+<h3>신뢰도</h3><p>왼쪽 목록의 신뢰도는 <b>나만의 평가</b>입니다. 그 사람에게 받은 정보를 검증하거나 제출했을 때 맞았는지에 따라 변합니다. 하지만 상대가 처음 받은 오류 카드를 모르고 넘겼을 수도 있으니 절대적인 진실은 아닙니다.</p>
+<h3>진행 (표준 8분)</h3><ul><li>STEP 01 정보 배분 (1분): 직책 2개 중 하나 선택</li><li>STEP 02 정보 거래 (2분 30초): 교환·협상·동맹·기만</li><li>STEP 03 시설 복구 (2분 30초): 제출 시작, 돌발 사건</li><li>STEP 04 최종 경쟁 (2분): 오류 피해 증가, 고발</li></ul>
+<h3>직업(클래스)</h3><ul>${Object.values(CLASSES).map(c=>`<li><b>${c.n}</b>: ${c.d}</li>`).join('')}</ul>
+<h3>비밀 직책 40종</h3><p class="dim">${JOB_CATS.map((c,i)=>`<b>${c}</b>: ${JOBS.filter(j=>j.c===i).map(j=>j.n).join(', ')}`).join('<br>')}</p>
+<h3>연결 방법</h3><p>방을 만든 사람에게 받은 <b>방 코드</b>를 입력하면 같은 방에 들어갑니다. 서버 없이 브라우저끼리 직접 연결(Trystero · WebRTC)되며, 방을 만든 사람이 나가면 게임이 끝납니다. 혼자 시험해 보려면 "로컬 테스트 모드"로 같은 브라우저에 탭을 여러 개 열거나, 로비에서 봇을 추가하세요.</p>
+</div>`;
+for(const id of ['#btnHelp1','#btnHelp2','#btnHelp3'])$(id).onclick=()=>openModal('게임 방법',HELP);
+
+renderHome();
+if(Q.get('dev'))window.__np={C,HOST,NET,act};
+}
+</script>
+</body>
+</html>
