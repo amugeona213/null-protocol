@@ -44,7 +44,7 @@ export const humans=()=>alive().filter(p=>!p.dop);
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const onF=p=>floorAt(p.x,p.z);
 export const free=p=>{const G=HOST.G;return !G.meet&&p.alive&&p.stun<=G.clock&&(p.on||p.bot)};
-const cool=()=>S(HOST.G.N<=5?55:HOST.G.N<=9?42:48);
+const cool=()=>S(HOST.G.N<=5?55:HOST.G.N<=9?(HOST.G.fl.length>4?49:42):48);
 export function startGame(){
  const l=HOST.lobby,N=l.players.length;if(N<3)return;const fl=l.mode===4?[0,2,4,5]:[0,1,2,3,4,5];
  const G=HOST.G={N,fl,fi:-1,f:0,clock:0,run:true,end:S(fl.length*200+60),P:{},items:{},bodies:{},slime:[],alerts:[],aseq:0,seq:1,meet:null,meetCd:S(45),fin:null,prev:-1,sealAt:0,eaten:0,morphs:0,roster:[],result:null};
@@ -56,7 +56,7 @@ function floor(i){const G=HOST.G,P=alive();G.prev=G.fi<0?-1:G.f;G.fi=i;G.f=G.fl[
  const n=clamp(Math.round(1.6+P.length*.45),3,6),devs=FI[G.f].filter(x=>x.type==='dev');
  for(const d of shuffle([...devs]).slice(0,n))G.devs[d.id]=0;
  G.bio={need:0,done:0,by:[]};const h=humans(),want=clamp(Math.ceil(P.length/3.5),1,4);if(h.filter(p=>!p.rest).length<Math.min(want,h.length))for(const p of alive())p.rest=false;G.bio.need=Math.max(1,Math.min(want,h.filter(p=>!p.rest).length))}
-function seatAll(){const G=HOST.G,P=alive().filter(p=>p.on||p.bot),h=hallC(G.f);P.forEach((p,i)=>{const a=i/P.length*Math.PI*2;let r=5;while(r>3&&blockedAt(h.x+Math.sin(a)*r,h.z+Math.cos(a)*r))r-=.2;tp(p,h.x+Math.sin(a)*r,h.z+Math.cos(a)*r,a)})}
+function seatAll(){const G=HOST.G,P=alive().filter(p=>!p.goo&&(p.on||p.bot)),h=hallC(G.f);P.forEach((p,i)=>{const a=i/P.length*Math.PI*2;let r=5;while(r>3&&blockedAt(h.x+Math.sin(a)*r,h.z+Math.cos(a)*r))r-=.2;tp(p,h.x+Math.sin(a)*r,h.z+Math.cos(a)*r,a)})}
 export function tp(p,x,z,yaw){p.x=x;p.z=z;p.yaw=yaw;p.tpn++;p.tp={n:p.tpn,x,z,yaw};p.ai.path=null;p.ai.goal=null;p.ai.after=null;HOST.dirty=true}
 
 /* ---------- 기록 ---------- */
@@ -69,11 +69,12 @@ export function act(sid,a){
  const G=HOST.G;if(!G||G.result)return;const p=G.P[sid];if(!p)return;const no=m=>note(p,m,'bad'),T=a.to!==sid?G.P[a.to]:null,I=ITEM[a.item];HOST.dirty=true;
  switch(a.type){
  case 'say':return say(p,a.text);
- case 'vote':if(p.alive&&G.meet?.stage==='vote'&&G.meet.votes[sid]===undefined&&(a.to==='skip'||T?.alive)){G.meet.votes[sid]=a.to;checkMeet()}return;
- case 'ready':if(p.alive&&G.meet?.stage==='talk'){G.meet.ready[sid]=1;checkMeet()}return;
+ case 'vote':if(p.alive&&!p.goo&&G.meet?.stage==='vote'&&G.meet.votes[sid]===undefined&&(a.to==='skip'||T?.alive&&!T.goo)){G.meet.votes[sid]=a.to;checkMeet()}return;
+ case 'ready':if(p.alive&&!p.goo&&G.meet?.stage==='talk'){G.meet.ready[sid]=1;checkMeet()}return;
  case 'morph':{const m=p.may;if(G.meet||!p.alive)return;p.may=null;if(!m||m.until<G.clock)return;if(a.yes){p.form={ci:m.ci,name:m.name};change(p,p.form);note(p,`이제 당신은 ${m.name}입니다. 목소리는 바뀌지 않으니 글로 말하세요.`,'good')}return}
  case 'knock':if(p.alive||p.esc||G.meet||(p.cd.knock||0)>G.clock)return;p.cd.knock=G.clock+S(20);return fx('knock',p)}
  if(!free(p))return;
+ if(p.goo&&!G.fin&&!['eat','vent','stair','sabo'].includes(a.type))return no('점액 상태에서는 할 수 없습니다. 먼저 사람을 삼키세요.');
  if(a.type==='form'){if(!p.dop||!p.form||G.fin||p.cd.form>G.clock)return;const own=p.look.ci===p.own.ci,to=own?p.form:p.own;p.cd.form=G.clock+S(20);p.may=null;G.slime.push({x:+p.x.toFixed(1),z:+p.z.toFixed(1),f:onF(p),r:.7});change(p,to);return note(p,own?`다시 ${to.name}의 모습이 되었습니다.`:`변신을 풀었습니다. 다시 ${to.name}입니다.`,'good')}
  if(I&&Math.hypot((I.sx??I.x)-p.x,(I.sz??I.z)-p.z)>(I.type==='table'?6:4))return no('장치에서 너무 멀어졌어요.');
  switch(a.type){
@@ -108,7 +109,7 @@ function kill(p,T,eat,no){const G=HOST.G;
  T.alive=false;T.part=null;p.st.kill++;p.cd.kill=G.clock+(G.fin?S(9):cool()+(eat?S(8):0));
  for(const q of alive())if(q!==p&&!q.dop&&dist(q,T)<13&&onF(q)===onF(T)&&los(q.x,q.z,T.x,T.z)){q.ai.wit=p.look.ci;q.ai.witT=G.clock}
  const s={x:+T.x.toFixed(1),z:+T.z.toFixed(1),f:onF(T)};
- if(eat){G.eaten++;T.fate='삼켜짐';G.slime.push({...s,r:1.3});p.drip=G.clock+S(13);p.dx=T.x;p.dz=T.z;p.stun=G.clock+S(1.6);p.may={ci:T.look.ci,name:T.look.name,until:G.clock+S(16)};if(p.bot)p.ai.morph=Math.random()<.6;fx('eat',T);note(T,'도플갱어가 당신을 삼켰습니다.','bad')}
+ if(eat){G.eaten++;T.fate='삼켜짐';G.slime.push({...s,r:1.3});p.drip=G.clock+S(13);p.dx=T.x;p.dz=T.z;p.stun=G.clock+S(1.6);if(p.goo){p.goo=false;p.cd.kill+=S(20);p.form={ci:T.look.ci,name:T.look.name};change(p,p.form);note(p,`새 껍데기를 얻었습니다. 이제 당신은 ${T.look.name}입니다.`,'good')}else{p.may={ci:T.look.ci,name:T.look.name,until:G.clock+S(16)};if(p.bot)p.ai.morph=Math.random()<.6}fx('eat',T);note(T,'도플갱어가 당신을 삼켰습니다.','bad')}
  else{T.fate='살해됨';G.bodies[T.sid]={id:T.sid,...s,ci:T.look.ci,name:T.look.name,t:G.clock,yaw:T.yaw};fx('kill',T);note(T,'도플갱어에게 당했습니다.','bad')}
  judge()}
 
@@ -116,7 +117,7 @@ function kill(p,T,eat,no){const G=HOST.G;
 function check(){const G=HOST.G;if(G.fin||G.result)return;
  if(!G.lit||Object.values(G.devs).some(v=>!v)||G.bio.done<G.bio.need||G.rig)return;
  if(G.fi<G.fl.length-1){floor(G.fi+1);G.sealAt=G.clock+S(50);alertAll(`계단 셔터가 열렸습니다. ${FN[G.f]} ${FT[G.f]}으로 올라가세요. 50초 뒤 이 층은 봉쇄됩니다.`,'good');return}
- const h=humans().length;G.fin={open:G.clock+S(G.N<6?9:14),until:G.clock+S(90),need:Math.max(1,Math.ceil(h*.4)),esc:0};G.end=Math.max(G.end,G.fin.until);G.bodies={};
+ const h=humans().length;G.fin={open:G.clock+S(G.N<6?9:G.N<10&&G.fl.length>4?11.5:14),until:G.clock+S(90),need:Math.max(1,Math.ceil(h*.4)),esc:0};G.end=Math.max(G.end,G.fin.until);G.bodies={};
  for(const p of alive())if(p.dop){p.stun=G.clock+S(4);p.cd.kill=G.clock+S(5);p.may=null}
  alertAll('출구가 열리기 시작했다! 도플갱어가 본모습을 드러낸다. 조금만 버티고 출구로 뛰세요!','bad')}
 function judge(){const G=HOST.G;if(G.result)return;const h=humans().length,d=alive().length-h;
@@ -129,7 +130,7 @@ function end(win,why){const G=HOST.G;if(G.result)return;G.run=false;G.meet=null;
 export function backToLobby(){const G=HOST.G,l=HOST.lobby;if(!G)return;const keep=all().filter(p=>p.bot||p.on).map(p=>({sid:p.sid,net:p.net,name:p.own.name,bot:p.bot,rank:p.rank}));l.players=[...keep,...l.players.filter(p=>!p.bot&&!keep.some(k=>k.net===p.net))].slice(0,20);HOST.G=null;castLobby()}
 
 /* ---------- 대화 ---------- */
-export function say(p,text){const G=HOST.G;text=String(text||'').replace(/\s+/g,' ').trim().slice(0,120);if(!text)return;
+export function say(p,text){const G=HOST.G;if(p.goo&&p.alive)return note(p,'점액 상태에서는 말할 수 없습니다.','bad');text=String(text||'').replace(/\s+/g,' ').trim().slice(0,120);if(!text)return;
  for(const q of all()){if(!p.alive&&q.alive)continue;if(p.alive&&q.alive&&!G.meet){const d=dist(p,q);if(d>16||onF(p)!==onF(q)||(d>7&&!los(p.x,p.z,q.x,q.z)))continue}
   if(q.bot){if(q!==p&&q.alive)botHeard(q,p,text);continue}if(q.on)deliver(q.net,{t:'say',sid:p.sid,ci:p.look.ci,name:p.look.name,text,gh:!p.alive})}}
 
@@ -137,16 +138,23 @@ export function say(p,text){const G=HOST.G;text=String(text||'').replace(/\s+/g,
 function startMeet(type,by,b){const G=HOST.G;if(G.meet||G.result||G.fin)return;
  if(b){const r=G.roster.find(r=>r.ci===b.ci);r.st='dead'}
  const here=new Set(alive().map(p=>p.look.ci)),miss=[],back=[];for(const r of G.roster)if(r.st==='miss'&&here.has(r.ci)){r.st='ok';back.push({ci:r.ci,name:r.name})}else if(r.st==='ok'&&!here.has(r.ci)){r.st='miss';miss.push(r.name)}
- for(const p of alive()){p.stun=0;p.drip=0;p.may=null}G.bodies={};G.run=false;G.prev=-1;seatAll();
+ for(const p of alive()){p.stun=0;if(!p.goo)p.drip=0;p.may=null}G.bodies={};G.run=false;G.prev=-1;seatAll();
  G.meet={type,by:by.look.name,victim:b?.name,ci:b?.ci,room:b&&roomName(roomAt(b.x,b.z)),ago:b&&Math.round((G.clock-b.t)/5000)*5,miss,back,gone:G.roster.filter(r=>r.st==='miss').map(r=>r.name),stage:'talk',until:now()+S(G.N>8?85:70)/SPEED,votes:{},ready:{},id:G.seq++};botMeeting(G);HOST.dirty=true}
-function checkMeet(){const G=HOST.G,m=G?.meet;if(!m)return;const V=alive().filter(p=>p.bot||p.on),H=V.filter(p=>!p.bot);if(m.stage==='talk'&&H.length&&H.every(p=>m.ready[p.sid]))m.until=Math.min(m.until,now()+1200);if(m.stage==='vote'&&V.every(p=>m.votes[p.sid]!==undefined))m.until=Math.min(m.until,now()+800);HOST.dirty=true}
+function checkMeet(){const G=HOST.G,m=G?.meet;if(!m)return;const V=alive().filter(p=>!p.goo&&(p.bot||p.on)),H=V.filter(p=>!p.bot);if(m.stage==='talk'&&H.length&&H.every(p=>m.ready[p.sid]))m.until=Math.min(m.until,now()+1200);if(m.stage==='vote'&&V.every(p=>m.votes[p.sid]!==undefined))m.until=Math.min(m.until,now()+800);HOST.dirty=true}
 function stepMeet(){const G=HOST.G,m=G.meet;if(now()<m.until)return;HOST.dirty=true;
  if(m.stage==='talk'){m.stage='vote';m.until=now()+S(30)/SPEED;return}
  if(m.stage==='vote'){const cnt={};for(const v of Object.values(m.votes))cnt[v]=(cnt[v]||0)+1;const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);const o=top.length&&top[0][0]!=='skip'&&top[0][1]>(top[1]?.[1]||0)?G.P[top[0][0]]:null;
   for(const [s,v] of Object.entries(m.votes))if(v!=='skip')G.P[v].dop?G.P[s].st.vote++:G.P[s].st.bad++;
-  m.res={cnt,out:o?.sid||null,ci:o?.look.ci,name:o?.look.name,dop:o?.dop,left:o?.dop?alive().filter(p=>p.dop).length-1:null};m.stage='result';m.until=now()+S(9)/SPEED;return}
+  m.res={cnt,out:o?.sid||null,ci:o?.look.ci,name:o?.look.name,dop:o?.dop,goo:!!o&&disguised(o),left:o?.dop?alive().filter(p=>p.dop).length-1:null};m.stage='result';m.until=now()+S(9)/SPEED;return}
  const o=m.res.out&&G.P[m.res.out];G.meet=null;G.run=true;G.meetCd=G.clock+S(45);for(const p of all()){p.cd.kill=Math.max(p.cd.kill,G.clock+S(22));p.cd.sabo=Math.max(p.cd.sabo,G.clock+S(20))}
+ if(o&&disguised(o))return shed(o);
  if(o){o.alive=false;o.fate='격리됨';G.roster.find(r=>r.ci===o.look.ci).st='out';note(o,'투표로 격리되었습니다.','bad');judge()}}
+
+// 변신한 채로 뽑히면 껍데기만 잃고, 검은 점액이 되어 환풍구로 달아난다. 사람을 삼켜야 다시 사람 모습이 된다
+const disguised=o=>o.dop&&o.look.ci!==o.own.ci;
+function shed(o){const G=HOST.G,name=o.look.name,h=hallC(G.f),v=FI[G.f].filter(i=>i.type==='vent').sort((a,b)=>Math.hypot(b.x-h.x,b.z-h.z)-Math.hypot(a.x-h.x,a.z-h.z))[0];
+ G.roster.find(r=>r.ci===o.look.ci).st='out';G.sheds=(G.sheds||0)+1;G.slime.push({x:+o.x.toFixed(1),z:+o.z.toFixed(1),f:G.f,r:1.1});o.goo=true;o.look={ci:-1,name:'검은 점액'};o.form=o.may=o.part=null;o.drip=1e15;tp(o,v.sx,v.sz,o.yaw);o.dx=v.sx;o.dz=v.sz;o.cd.kill=Math.max(o.cd.kill,G.clock+S(50));
+ note(o,'껍데기를 잃고 환풍구로 달아났습니다. 혼자 있는 사람을 삼켜 새 모습을 얻으세요.','bad');alertAll(`${name}의 껍데기만 남았다! 도플갱어는 검은 점액이 되어 달아났다. 혼자 다니지 마세요.`,'bad')}
 
 /* ---------- 매 틱 ---------- */
 let seenAt=0;
@@ -171,8 +179,8 @@ function sight(){const G=HOST.G,A=alive();for(const a of A){if(!a.bot)continue;c
 /* ---------- 각자에게 보낼 화면 정보 ---------- */
 function send(){const G=HOST.G,t=now();if(t-lastSend<140&&!G.result)return;lastSend=t;HOST.dirty=false;const m=G.meet,A=alive();
  const pub={clock:G.clock,run:G.run,speed:SPEED,end:G.end,fl:G.fl,fi:G.fi,f:G.f,prev:G.prev,sealAt:G.sealAt,lit:G.lit,devs:G.devs,bio:{need:G.bio.need,done:G.bio.done},items:G.items,bodies:G.bodies,slime:G.slime,fin:G.fin,alerts:G.alerts.slice(-6),meetCd:G.meetCd,roster:G.roster,
-  players:all().map(p=>({sid:p.sid,net:p.net,name:p.look.name,ci:p.look.ci,on:p.on||p.bot,v:p.alive?1:0,esc:p.esc,m:G.fin&&p.dop&&p.alive?1:0,ice:p.ice>G.clock?1:0})),
+  players:all().map(p=>({sid:p.sid,net:p.net,name:p.look.name,ci:p.look.ci,on:p.on||p.bot,v:p.alive?1:0,esc:p.esc,m:G.fin&&p.dop&&p.alive?1:0,s:p.goo&&!G.fin?1:0,ice:p.ice>G.clock?1:0})),
   meet:m?{id:m.id,type:m.type,by:m.by,victim:m.victim,ci:m.ci,room:m.room,ago:m.ago,gone:m.gone,back:m.back.map(r=>r.name),stage:m.stage,left:Math.max(0,m.until-t),voted:Object.keys(m.votes),res:m.res}:null,result:G.result};
  const H=A.filter(p=>!p.dop).length;
  for(const p of all()){if(p.bot||!p.on)continue;const k=p.dop||!p.alive;
-  deliver(p.net,{t:'state',pub,me:{sid:p.sid,dop:p.dop,alive:p.alive,esc:p.esc,fate:p.fate,name:p.look.name,ci:p.look.ci,own:p.own.name,part:p.part,ext:p.ext,rest:p.rest,scan:G.bio.by.includes(p.sid),meets:p.meets,cd:p.cd,stun:p.stun,ice:p.ice>G.clock,may:p.may,form:p.form?p.look.ci===p.own.ci?p.form:p.own:null,tp:p.tp,mates:k?all().filter(q=>q.dop&&q!==p).map(q=>q.sid):[],hum:k?H:null,log:p.plog.slice(-20),st:p.st}})}}
+  deliver(p.net,{t:'state',pub,me:{sid:p.sid,dop:p.dop,alive:p.alive,esc:p.esc,fate:p.fate,name:p.look.name,ci:p.look.ci,own:p.own.name,goo:!!p.goo&&!G.fin,part:p.part,ext:p.ext,rest:p.rest,scan:G.bio.by.includes(p.sid),meets:p.meets,cd:p.cd,stun:p.stun,ice:p.ice>G.clock,may:p.may,form:p.form?p.look.ci===p.own.ci?p.form:p.own:null,tp:p.tp,mates:k?all().filter(q=>q.dop&&q!==p).map(q=>q.sid):[],hum:k?H:null,log:p.plog.slice(-20),st:p.st}})}}
