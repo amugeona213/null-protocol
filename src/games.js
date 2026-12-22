@@ -11,7 +11,7 @@ export const GAMES={
   el.innerHTML='<canvas width="560" height="120"></canvas><button class="b big" data-g>지금! <kbd>Space</kbd></button>';
   const c=el.querySelector('canvas').getContext('2d');let x=0,d=1,n=0,z=.3+Math.random()*.4,raf,last=performance.now(),w=.2;
   const hit=()=>{if(Math.abs(x-z)<w/2){n++;sfx.ok();if(n>=3){cancelAnimationFrame(raf);return done()}z=.12+Math.random()*.76;w-=.03}else{sfx.bad();n=Math.max(0,n-1)}};
-  el.querySelector('[data-g]').onclick=hit;const key=e=>{if(e.code==='Space'){e.preventDefault();e.stopPropagation();if(!e.repeat)hit()}};addEventListener('keydown',key,true);
+  el.querySelector('[data-g]').onpointerdown=hit;const key=e=>{if(e.code==='Space'){e.preventDefault();e.stopPropagation();if(!e.repeat)hit()}};addEventListener('keydown',key,true);
   const f=t=>{const dt=Math.min(.05,(t-last)/1000);last=t;x+=d*dt*(.55+n*.12);if(x>1){x=1;d=-1}if(x<0){x=0;d=1}c.fillStyle='#16211e';c.fillRect(0,0,560,120);c.fillStyle='#2f6f68';c.fillRect(20+520*(z-w/2),30,520*w,60);c.fillStyle='#f2c14e';c.fillRect(17+520*x,18,6,84);for(let i=0;i<3;i++){c.fillStyle=i<n?'#8fe08a':'#4b5a55';c.fillRect(240+i*30,6,20,8)}raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f);
   return()=>{cancelAnimationFrame(raf);removeEventListener('keydown',key,true)}}},
  seq:{t:'순서 기억',d:'불이 켜지는 순서를 기억했다가 그대로 누르세요.',run(el,done){

@@ -21,12 +21,12 @@ export function addBot(){const l=HOST.lobby;if(l.players.length>=20)return;const
 export function removePlayer(sid){const l=HOST.lobby,p=l.players.find(x=>x.sid===sid);if(!p||sid==='P1')return;if(!p.bot)deliver(p.net,{t:'reject',reason:'방장이 방에서 내보냈어요.'});l.players=l.players.filter(x=>x!==p);castLobby()}
 export function setMode(m){HOST.lobby.mode=m;castLobby()}
 export function onPeerMsg(m,from){
- if(!m||typeof m!=='object')return;const G=HOST.G,l=HOST.lobby;if(!l)return;
+ if(!m||typeof m!=='object')return;const G=HOST.G,l=HOST.lobby;if(!l)return;{const p=G&&byNet(from);if(p&&m.t!=='hello')p.ping=now()}
  if(m.t==='p'){const p=G&&byNet(from);if(p)setPos(p,m.d);return}
  if(m.t==='hello'){
   const name=String(m.name||'요원').slice(0,10);
-  if(G&&byNet(from)){HOST.dirty=true;return}
-  if(G&&!G.result){const old=Object.values(G.P).find(p=>!p.bot&&!p.on&&p.name===name);
+  if(G&&byNet(from)){const p=byNet(from);if(!p.on){p.on=true;tp(p,p.x,p.z,p.yaw)}HOST.dirty=true;return}
+  if(G&&!G.result){const old=Object.values(G.P).find(p=>!p.bot&&p.net!==HOST.net.id&&(!p.on||now()-(p.ping||0)>5000)&&p.name===name);
    if(old){old.net=from;old.on=true;tp(old,old.x,old.z,old.yaw);HOST.dirty=true}else deliver(from,{t:'reject',reason:'이미 게임이 진행 중이에요. 끝난 뒤에 다시 들어와 주세요.'});return}
   if(l.players.some(p=>p.net===from))return castLobby();
   if(l.players.length>=20)return deliver(from,{t:'reject',reason:'방이 가득 찼어요. (최대 20명)'});
