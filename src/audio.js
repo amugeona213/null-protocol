@@ -31,6 +31,7 @@ export const sfx={
  kill:(v=1)=>{hiss(0,.3,.6*v,700,.6);tone(240,0,.7,.35*v,'sawtooth',45);hiss(.15,.6,.3*v,240,2)},
  eat:(v=1)=>{for(let i=0;i<6;i++)hiss(i*.16,.2,.45*v,150+Math.random()*180,4);tone(90,0,1.3,.4*v,'sine',38)},
  vent:(v=1)=>{hiss(0,.25,.4*v,1600,3);tone(170,0,.2,.2*v,'square',90)},
+ duct:(v=1)=>{hiss(0,.16,.3*v,420+Math.random()*160,5);tone(96+Math.random()*30,.02,.3,.2*v,'triangle',60);hiss(.1,.1,.12*v,1500,6)},
  spray:(v=1)=>hiss(0,.9,.6*v,4200,.5),
  roar:()=>{tone(95,0,2.2,.5,'sawtooth',38);tone(142,.05,1.9,.3,'square',52);hiss(0,1.8,.4,420,.8)},
  heart:(v=1)=>{tone(58,0,.13,.6*v,'sine',42);tone(52,.19,.15,.45*v,'sine',38)},
