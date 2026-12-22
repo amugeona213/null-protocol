@@ -1,7 +1,7 @@
 // 네트워크: Trystero(P2P) 또는 같은 브라우저 탭끼리(BroadcastChannel)
 import {joinRoom} from 'trystero';
 import {Q,rid} from './data.js';
-const APP_ID='null-protocol.game.v2';
+const APP_ID='null-protocol.game.v3';
 export class Net{
  constructor(){this.h={msg:[],join:[],leave:[],stream:[]};this.id=null;this.peers=new Set()}
  on(e,f){this.h[e].push(f)}
@@ -10,7 +10,7 @@ export class Net{
   this.local=local;
   const add=id=>{if(!this.peers.has(id)){this.peers.add(id);this.emit('join',id)}},del=id=>{if(this.peers.delete(id))this.emit('leave',id)};
   if(local){
-   this.id=rid(10);this.bc=new BroadcastChannel('nullproto2-'+code);
+   this.id=rid(10);this.bc=new BroadcastChannel('nullproto3-'+code);
    this.bc.onmessage=({data:m})=>{if(!m||m.from===this.id||(m.to&&m.to!==this.id))return;
     if(m.k==='hello'){add(m.from);this.bc.postMessage({k:'here',from:this.id,to:m.from})}
     else if(m.k==='here')add(m.from);else if(m.k==='bye')del(m.from);else if(m.k==='d')this.emit('msg',m.d,m.from)};

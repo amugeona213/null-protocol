@@ -2,6 +2,14 @@
 import {rnd,shuffle} from './data.js';
 import {sfx} from './audio.js';
 export const GAMES={
+ wire:{t:'전선 잇기',d:'왼쪽 전선을 누르고, 같은 색 오른쪽 단자를 누르세요.',run(el,done){
+  const col=['#d9483b','#3f7fd1','#e8b23a','#4fa35a'],mk=['●','■','▲','◆'],L=shuffle([0,1,2,3]),R=shuffle([0,1,2,3]);el.innerHTML=`<div class="wire"><div>${L.map(i=>`<button data-l="${i}" style="--c:${col[i]}" aria-label="왼쪽 ${i+1}">${mk[i]}</button>`).join('')}</div><svg viewBox="0 0 100 100" preserveAspectRatio="none"></svg><div>${R.map(i=>`<button data-r="${i}" style="--c:${col[i]}" aria-label="오른쪽 ${i+1}">${mk[i]}</button>`).join('')}</div></div>`;
+  let on=-1,n=0;const svg=el.querySelector('svg'),B=[...el.querySelectorAll('button')];B.forEach(b=>b.onclick=()=>{if(b.className==='ok')return;if(b.dataset.l){on=+b.dataset.l;B.forEach(x=>x.dataset.l&&x.className!=='ok'&&(x.className=x===b?'on':''));sfx.click();return}
+   if(on<0)return;if(+b.dataset.r!==on){sfx.bad();on=-1;B.forEach(x=>x.className==='on'&&(x.className=''));return}const y=a=>12.5+a.indexOf(on)*25;svg.innerHTML+=`<path d="M0 ${y(L)}C40 ${y(L)} 60 ${y(R)} 100 ${y(R)}" stroke="${col[on]}" stroke-width="7" fill="none" vector-effect="non-scaling-stroke"/>`;B.forEach(x=>(+x.dataset.l===on&&x.dataset.l||+x.dataset.r===on&&x.dataset.r)&&(x.className='ok'));on=-1;sfx.click();if(++n>3)done()});return()=>{}}},
+ palm:{t:'손바닥 인증',d:'손바닥을 대고 다 찰 때까지 떼지 마세요.',run(el,done){
+  el.innerHTML='<button class="palm" aria-label="손바닥 대기"><i></i><b>꾹 누르기</b></button>';const b=el.querySelector('button'),i=b.firstChild;let v=0,on=false,raf,last=performance.now();
+  b.onpointerdown=e=>{on=true;try{b.setPointerCapture(e.pointerId)}catch(_){}};const off=()=>on=false,kd=e=>{if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();e.stopPropagation();on=e.type==='keydown'}};b.onpointerup=b.onpointercancel=off;addEventListener('keydown',kd,true);addEventListener('keyup',kd,true);
+  const f=t=>{const dt=(t-last)/1000;last=t;v=Math.max(0,Math.min(1,v+(on?dt/2.2:-dt)));i.style.height=v*100+'%';if(v>=1)return done();raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f);return()=>{cancelAnimationFrame(raf);removeEventListener('keydown',kd,true);removeEventListener('keyup',kd,true)}}},
  wave:{t:'신호 맞추기',d:'두 손잡이를 움직여 노란 파형을 점선에 겹치세요.',run(el,done){
   el.innerHTML='<canvas width="560" height="200"></canvas><label class="sl">주파수<input type="range" min="0" max="100" value="50"></label><label class="sl">세기<input type="range" min="0" max="100" value="50"></label>';
   const c=el.querySelector('canvas').getContext('2d'),[a,b]=el.querySelectorAll('input');let ta,tb;do{ta=10+rnd(80);tb=20+rnd(75)}while(Math.abs(ta-50)<18||Math.abs(tb-50)<14);let ok=0,raf,t=0;

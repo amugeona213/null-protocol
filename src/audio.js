@@ -27,4 +27,12 @@ export const sfx={
  dark:()=>{tone(180,0,1.3,.35,'sawtooth',28);hiss(0,.3,.3,900)},
  alarm:()=>{for(let i=0;i<3;i++){tone(520,i*.5,.24,.16,'square');tone(390,i*.5+.25,.24,.16,'square')}},
  meet:()=>{tone(110,0,1.6,.4,'sawtooth',55);for(const f of [220,233,330])tone(f,.02,1.4,.13,'square');hiss(0,.7,.3,1200)},
+ knock:(v=1)=>{for(let i=0;i<3;i++)hiss(i*.28,.12,.7*v,140,2)},
+ kill:(v=1)=>{hiss(0,.3,.6*v,700,.6);tone(240,0,.7,.35*v,'sawtooth',45);hiss(.15,.6,.3*v,240,2)},
+ eat:(v=1)=>{for(let i=0;i<6;i++)hiss(i*.16,.2,.45*v,150+Math.random()*180,4);tone(90,0,1.3,.4*v,'sine',38)},
+ vent:(v=1)=>{hiss(0,.25,.4*v,1600,3);tone(170,0,.2,.2*v,'square',90)},
+ spray:(v=1)=>hiss(0,.9,.6*v,4200,.5),
+ roar:()=>{tone(95,0,2.2,.5,'sawtooth',38);tone(142,.05,1.9,.3,'square',52);hiss(0,1.8,.4,420,.8)},
+ heart:(v=1)=>{tone(58,0,.13,.6*v,'sine',42);tone(52,.19,.15,.45*v,'sine',38)},
+ creak:()=>{const r=Math.random();if(r<.35)tone(130+Math.random()*60,0,1.4,.05,'sawtooth',90);else if(r<.7)for(let i=0;i<4;i++)hiss(i*.21,.07,.06,300,3);else hiss(0,1.6,.05,240,6)},
  phase:()=>{tone(294,0,.5,.16);tone(370,.18,.5,.16);tone(440,.36,.8,.16)}};

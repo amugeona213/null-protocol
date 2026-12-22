@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>NULL PROTOCOL</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NULL PROTOCOL">
+<meta name="theme-color" content="#0b0f0e">
+<meta name="description" content="무너져 가는 지하 시설을 함께 복구하면서 서로를 의심하는 1인칭 추리 게임. 3~20명.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%232f6f68'/><rect x='6' y='8' width='20' height='15' fill='%23e9e4d4'/><path d='M12 20l4-8 4 8z' fill='%23c8352b'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="cv" tabindex="-1" aria-label="3D 시설 화면"></canvas>
+<div id="fx"></div>
+<div id="tags"></div>
+<div id="mark"><i></i><span></span></div>
+<div id="hud" hidden>
+ <div id="tl"></div>
+ <div id="tr"></div>
+ <div id="feed" aria-live="polite"></div>
+ <div id="cross"></div>
+ <div id="prompt"></div>
+ <div id="offer"></div>
+ <div id="chat"><div id="log"></div><form id="cf" hidden><div id="qk"></div><input id="ci" maxlength="120" autocomplete="off" placeholder="가까운 사람에게 말하기"></form></div>
+ <div id="keys"></div>
+ <div id="touch"><div id="stick"><i></i></div><div id="tb"></div></div>
+</div>
+<div id="down"></div>
+<div id="meet"></div>
+<div id="panel"></div>
+<div id="screen"></div>
+<div id="lost" hidden><div class="card" style="--c:var(--red)"><header><h2>연결이 끊겼어요</h2></header><div class="bd"><p>방장에게 다시 연결하고 있습니다. 1분 안에 연결되면 하던 게임을 이어서 할 수 있어요.</p><button class="b line" style="margin-top:14px" data-a="leave">나가기</button></div></div></div>
+<script type="module">/*JS*/</script>
+</body>
+</html>
