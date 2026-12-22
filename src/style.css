@@ -97,3 +97,5 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:7px 8px;t
 @media (max-height:480px){.wire{height:170px}.palm{width:150px;height:150px}#tb .pws{gap:6px}}
 .go{position:sticky;bottom:-20px;margin-bottom:-4px}
 @media (max-height:480px){.intro p{font-size:13px;line-height:1.35;margin-bottom:3px}.intro{margin-bottom:8px;padding-bottom:5px}}
+#offer{z-index:4}
+@media (max-height:480px){.touch #offer{top:auto;bottom:calc(74px + var(--sb));width:250px}#offer .mut{display:none}}

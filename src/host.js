@@ -71,9 +71,10 @@ export function act(sid,a){
  case 'say':return say(p,a.text);
  case 'vote':if(p.alive&&G.meet?.stage==='vote'&&G.meet.votes[sid]===undefined&&(a.to==='skip'||T?.alive)){G.meet.votes[sid]=a.to;checkMeet()}return;
  case 'ready':if(p.alive&&G.meet?.stage==='talk'){G.meet.ready[sid]=1;checkMeet()}return;
- case 'morph':{const m=p.may;if(G.meet||!p.alive)return;p.may=null;if(!m||m.until<G.clock)return;if(a.yes){p.look={ci:m.ci,name:m.name};G.morphs++;note(p,`이제 당신은 ${m.name}입니다. 목소리는 바뀌지 않으니 글로 말하세요.`,'good')}return}
+ case 'morph':{const m=p.may;if(G.meet||!p.alive)return;p.may=null;if(!m||m.until<G.clock)return;if(a.yes){p.form={ci:m.ci,name:m.name};change(p,p.form);note(p,`이제 당신은 ${m.name}입니다. 목소리는 바뀌지 않으니 글로 말하세요.`,'good')}return}
  case 'knock':if(p.alive||p.esc||G.meet||(p.cd.knock||0)>G.clock)return;p.cd.knock=G.clock+S(20);return fx('knock',p)}
  if(!free(p))return;
+ if(a.type==='form'){if(!p.dop||!p.form||G.fin||p.cd.form>G.clock)return;const own=p.look.ci===p.own.ci,to=own?p.form:p.own;p.cd.form=G.clock+S(20);p.may=null;G.slime.push({x:+p.x.toFixed(1),z:+p.z.toFixed(1),f:onF(p),r:.7});change(p,to);return note(p,own?`다시 ${to.name}의 모습이 되었습니다.`:`변신을 풀었습니다. 다시 ${to.name}입니다.`,'good')}
  if(I&&Math.hypot((I.sx??I.x)-p.x,(I.sz??I.z)-p.z)>(I.type==='table'?6:4))return no('장치에서 너무 멀어졌어요.');
  switch(a.type){
  case 'box':if(I?.type!=='box'||I.f!==G.f)return;p.part=I.k;note(p,`${josa(PARTS[I.k].n,'을/를')} 챙겼습니다.`,'good');return;
@@ -98,6 +99,8 @@ export function act(sid,a){
  case 'sabo':if(!p.dop||G.fin||p.cd.sabo>G.clock)return;if(!G.lit)return no('이미 전원이 꺼져 있습니다.');p.cd.sabo=G.clock+S(70);G.lit=false;alertAll('전원이 끊겼습니다. 차단기를 다시 올려야 합니다.','bad');return;
  case 'kill':case 'eat':return kill(p,T,a.type==='eat'&&!G.fin,no);
  }}
+// 겉모습 바꾸기. 그 순간을 본 봇은 새 모습이 도플갱어라는 것을 안다
+function change(p,to){const G=HOST.G;p.look={ci:to.ci,name:to.name};G.morphs++;for(const q of alive())if(q.bot&&!q.dop&&dist(q,p)<13&&onF(q)===onF(p)&&los(q.x,q.z,p.x,p.z)){q.ai.wit=to.ci;q.ai.witT=G.clock}}
 function climb(p){const G=HOST.G,d=ITEM['dn'+G.f];tp(p,d.ax,d.az+(Math.random()-.5),d.yaw)}
 function kill(p,T,eat,no){const G=HOST.G;
  if(!p.dop||!T?.alive||T.dop||p.cd.kill>G.clock)return;if(dist(p,T)>3.6||!los(p.x,p.z,T.x,T.z))return no('더 가까이 가야 합니다.');
@@ -133,9 +136,9 @@ export function say(p,text){const G=HOST.G;text=String(text||'').replace(/\s+/g,
 /* ---------- 회의 ---------- */
 function startMeet(type,by,b){const G=HOST.G;if(G.meet||G.result||G.fin)return;
  if(b){const r=G.roster.find(r=>r.ci===b.ci);r.st='dead'}
- const here=new Set(alive().map(p=>p.look.ci)),miss=[];for(const r of G.roster)if(r.st==='ok'&&!here.has(r.ci)){r.st='miss';miss.push(r.name)}
+ const here=new Set(alive().map(p=>p.look.ci)),miss=[],back=[];for(const r of G.roster)if(r.st==='miss'&&here.has(r.ci)){r.st='ok';back.push({ci:r.ci,name:r.name})}else if(r.st==='ok'&&!here.has(r.ci)){r.st='miss';miss.push(r.name)}
  for(const p of alive()){p.stun=0;p.drip=0;p.may=null}G.bodies={};G.run=false;G.prev=-1;seatAll();
- G.meet={type,by:by.look.name,victim:b?.name,ci:b?.ci,room:b&&roomName(roomAt(b.x,b.z)),ago:b&&Math.round((G.clock-b.t)/5000)*5,miss,gone:G.roster.filter(r=>r.st==='miss').map(r=>r.name),stage:'talk',until:now()+S(G.N>8?85:70)/SPEED,votes:{},ready:{},id:G.seq++};botMeeting(G);HOST.dirty=true}
+ G.meet={type,by:by.look.name,victim:b?.name,ci:b?.ci,room:b&&roomName(roomAt(b.x,b.z)),ago:b&&Math.round((G.clock-b.t)/5000)*5,miss,back,gone:G.roster.filter(r=>r.st==='miss').map(r=>r.name),stage:'talk',until:now()+S(G.N>8?85:70)/SPEED,votes:{},ready:{},id:G.seq++};botMeeting(G);HOST.dirty=true}
 function checkMeet(){const G=HOST.G,m=G?.meet;if(!m)return;const V=alive().filter(p=>p.bot||p.on),H=V.filter(p=>!p.bot);if(m.stage==='talk'&&H.length&&H.every(p=>m.ready[p.sid]))m.until=Math.min(m.until,now()+1200);if(m.stage==='vote'&&V.every(p=>m.votes[p.sid]!==undefined))m.until=Math.min(m.until,now()+800);HOST.dirty=true}
 function stepMeet(){const G=HOST.G,m=G.meet;if(now()<m.until)return;HOST.dirty=true;
  if(m.stage==='talk'){m.stage='vote';m.until=now()+S(30)/SPEED;return}
@@ -169,7 +172,7 @@ function sight(){const G=HOST.G,A=alive();for(const a of A){if(!a.bot)continue;c
 function send(){const G=HOST.G,t=now();if(t-lastSend<140&&!G.result)return;lastSend=t;HOST.dirty=false;const m=G.meet,A=alive();
  const pub={clock:G.clock,run:G.run,speed:SPEED,end:G.end,fl:G.fl,fi:G.fi,f:G.f,prev:G.prev,sealAt:G.sealAt,lit:G.lit,devs:G.devs,bio:{need:G.bio.need,done:G.bio.done},items:G.items,bodies:G.bodies,slime:G.slime,fin:G.fin,alerts:G.alerts.slice(-6),meetCd:G.meetCd,roster:G.roster,
   players:all().map(p=>({sid:p.sid,net:p.net,name:p.look.name,ci:p.look.ci,on:p.on||p.bot,v:p.alive?1:0,esc:p.esc,m:G.fin&&p.dop&&p.alive?1:0,ice:p.ice>G.clock?1:0})),
-  meet:m?{id:m.id,type:m.type,by:m.by,victim:m.victim,ci:m.ci,room:m.room,ago:m.ago,gone:m.gone,stage:m.stage,left:Math.max(0,m.until-t),voted:Object.keys(m.votes),res:m.res}:null,result:G.result};
+  meet:m?{id:m.id,type:m.type,by:m.by,victim:m.victim,ci:m.ci,room:m.room,ago:m.ago,gone:m.gone,back:m.back.map(r=>r.name),stage:m.stage,left:Math.max(0,m.until-t),voted:Object.keys(m.votes),res:m.res}:null,result:G.result};
  const H=A.filter(p=>!p.dop).length;
  for(const p of all()){if(p.bot||!p.on)continue;const k=p.dop||!p.alive;
-  deliver(p.net,{t:'state',pub,me:{sid:p.sid,dop:p.dop,alive:p.alive,esc:p.esc,fate:p.fate,name:p.look.name,ci:p.look.ci,own:p.own.name,part:p.part,ext:p.ext,rest:p.rest,scan:G.bio.by.includes(p.sid),meets:p.meets,cd:p.cd,stun:p.stun,ice:p.ice>G.clock,may:p.may,tp:p.tp,mates:k?all().filter(q=>q.dop&&q!==p).map(q=>q.sid):[],hum:k?H:null,log:p.plog.slice(-20),st:p.st}})}}
+  deliver(p.net,{t:'state',pub,me:{sid:p.sid,dop:p.dop,alive:p.alive,esc:p.esc,fate:p.fate,name:p.look.name,ci:p.look.ci,own:p.own.name,part:p.part,ext:p.ext,rest:p.rest,scan:G.bio.by.includes(p.sid),meets:p.meets,cd:p.cd,stun:p.stun,ice:p.ice>G.clock,may:p.may,form:p.form?p.look.ci===p.own.ci?p.form:p.own:null,tp:p.tp,mates:k?all().filter(q=>q.dop&&q!==p).map(q=>q.sid):[],hum:k?H:null,log:p.plog.slice(-20),st:p.st}})}}

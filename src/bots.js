@@ -10,6 +10,7 @@ const busy=(G,b,sec,f)=>{b.ai.busy=G.clock+sec*1000;b.ai.after=f};
 const keep=G=>G.N<6?1:G.N<9?(G.fi>2?1:2):G.fi>3?3:4;
 export function tickBots(G,dt){for(const b of alive()){if(!b.bot)continue;const a=b.ai;b.mv=0;if(b.stun>G.clock)continue;
  if(b.may&&a.morph!=null){if(a.morph)act(b.sid,{type:'morph',yes:true});a.morph=null;b.may=null}
+ if(a.unm&&a.unm<G.clock&&!G.fin){a.unm=0;const to=b.look.ci===b.own.ci?b.form:b.own;if(to&&G.roster.find(r=>r.ci===to.ci).st==='ok'&&!humans().some(h=>onF(h)===onF(b)&&dist(h,b)<14&&los(h.x,h.z,b.x,b.z)))act(b.sid,{type:'form'})}
  if(G.fin)a.busy=0;else if(a.busy>G.clock)continue;
  if(a.after&&!G.fin){const f=a.after;a.after=null;f();if(G.meet||G.result)return;continue}
  if(!b.dop&&!G.fin)look(G,b);if(G.meet||G.result)return;
@@ -39,7 +40,7 @@ function think(G,b){const F=onF(b);
 const score=(b,M,e)=>Math.hypot(e.x-b.x,e.z-b.z)-1.2*Math.min(30,...M.map(m=>Math.hypot(e.x-m.x,e.z-m.z)));
 function arrive(G,b,g){const A=a=>act(b.sid,{item:g.item,...a}),I=ITEM[g.item];if(I)face(b,I.x,I.z);
  if(g.body){if(G.bodies[g.body])A({type:'report',to:g.body});return}
- if(g.kill){const t=G.P[g.to];if(t&&dist(b,t)<3.2&&(G.fin||humans().length>keep(G)&&lone(G,b,t))){face(b,t.x,t.z);A({type:Math.random()<.45?'eat':'kill',to:g.to});if(!G.meet&&!G.result&&!G.fin&&t&&!t.alive){const v=near(onF(b),'vent',b.x,b.z);if(v&&Math.random()<.5)goI(b,v,{vent:1});else{const s=randomSpot(pick(FLOORS[onF(b)].rooms));go(b,s.x,s.z,null)}}}return}
+ if(g.kill){const t=G.P[g.to];if(t&&dist(b,t)<3.2&&(G.fin||humans().length>keep(G)&&lone(G,b,t))){face(b,t.x,t.z);A({type:Math.random()<.45?'eat':'kill',to:g.to});if(!G.meet&&!G.result&&!G.fin&&t&&!t.alive){if(b.form&&Math.random()<.5)b.ai.unm=G.clock+4000;const v=near(onF(b),'vent',b.x,b.z);if(v&&Math.random()<.5)goI(b,v,{vent:1});else{const s=randomSpot(pick(FLOORS[onF(b)].rooms));go(b,s.x,s.z,null)}}}return}
  if(g.stair)return A({type:'stair'});if(g.vent)return A({type:'vent'});if(g.call)return A({type:'meeting'});
  if(g.esc){if(G.fin.open>G.clock){b.ai.goal=g;return}b.ai.hold=b.ai.hold||G.clock;if(G.clock-b.ai.hold>2200)A({type:'esc'});else b.ai.goal=g;return}
  if(g.power)return busy(G,b,6,()=>A({type:'power'}));if(g.box)return busy(G,b,1.5,()=>A({type:'box'}));
@@ -53,6 +54,7 @@ export function botHeard(b,p,text){const G=HOST.G;if(G.meet||p.bot||G.fin||dist(
 
 /* ---------- 회의 ---------- */
 export function botMeeting(G){const m=G.meet,bots=shuffle(alive().filter(p=>p.bot)),sus={},add=(c,v)=>sus[c]=(sus[c]||0)+v,L=[],P=c=>G.roster.find(r=>r.ci===c)?.name;
+ for(const r of m.back)add(r.ci,1.6); // 실종됐다가 돌아온 사람은 수상하다
  bots.slice(0,8).forEach((b,i)=>{const a=b.ai;let text;const seen=Object.entries(b.seen).filter(([,v])=>G.clock-v.t<28000).sort((x,y)=>y[1].t-x[1].t),room=b.room!=null?roomName(b.room):'중앙 홀';
   if(!b.dop&&a.known!=null){text=`검사기로 확인했어요. ${josa(P(a.known),'은/는')} 사람이 아니에요!`;add(a.known,3)}
   else if(!b.dop&&a.wit!=null&&G.clock-a.witT<90000){text=`제가 봤어요. ${josa(P(a.wit),'이/가')} 사람을 공격했어요!`;add(a.wit,3.2)}
