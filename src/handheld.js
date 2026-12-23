@@ -67,7 +67,9 @@ export function drawScreen(g,o){const SK=g.canvas.width/SW,[hi,bg,line]=MODE[o.m
 // 손의 움직임: 고개를 돌리면 조금 늦게 따라오고, 걸으면 흔들린다
 export function moveHandheld(p,o){const u=p.userData,k=Math.min(1,o.dt*9),L=(v,m)=>Math.max(-m,Math.min(m,v));let dy=u.yaw==null?0:o.yaw-u.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));const r=o.dt>0?L(dy/o.dt,6):0,q=o.dt>0&&u.yaw!=null?L((o.pitch-u.pit)/o.dt,5):0;u.yaw=o.yaw;u.pit=o.pitch;u.ry+=(r-u.ry)*k;u.rx+=(q-u.rx)*k;u.low=(u.low||0)+((o.low?1:0)-(u.low||0))*Math.min(1,o.dt*7);
  const s=Math.sin(o.bob*1.8),c=Math.cos(o.bob*3.6),t=performance.now()/1000,n=o.narrow;
- p.position.set((n?.13:.335)-u.ry*.006+s*.007,-.225+c*.005-u.rx*.006+Math.sin(t*1.3)*.0018-u.low*.4,-.56);p.rotation.set(-.24-u.rx*.02+u.low*.5,(n?-.12:-.27)-u.ry*.022,.045+s*.012-u.ry*.008);
+ // 터치에서는 버튼을 피해 가운데로 들어 올려 가까이 본다. [가로, 높이, 거리, 기울기, 돌림]
+ const [X,Y,Z,A,B]=!o.touch?[n?.13:.335,-.225,-.56,-.24,n?-.12:-.27]:o.small?n?[0,.012,-.4,-.1,0]:[-.035,-.028,-.295,-.08,0]:n?[0,-.02,-.6,-.12,0]:[0,-.1,-.56,-.16,0];u.zoom=.56/-Z*(n?.78:1);
+ p.position.set(X-u.ry*.006+s*.007,Y+c*.005-u.rx*.006+Math.sin(t*1.3)*.0018-u.low*.5,Z);p.rotation.set(A-u.rx*.02+u.low*.5,B-u.ry*.022,.045+s*.012-u.ry*.008);
  // 화면에서 나오는 빛
  const e=o.mode==='bad'?[.95,.3,.2]:o.mode==='dark'?[.75,.52,.24]:[.36,.62,.55],f=(o.com?1:.6+Math.random()*.4)*.9;u.glow.value.setRGB(e[0]*f,e[1]*f,e[2]*f);u.sm.color.setScalar(o.com?.95:.75+Math.random()*.2);const l=u.U.value;u.gl.material.color.setRGB(.25+l.r*1.5,.25+l.g*1.5,.25+l.b*1.5)}
 export function dressHandheld(p,ci){const u=p.userData;if(u.ci!==ci){u.ci=ci;u.tint.value.copy(tintOf(ci))}}
