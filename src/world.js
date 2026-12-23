@@ -7,6 +7,7 @@ import {pickDetail} from './skin.js';
 import {placeProps,Piles,single,uGlow} from './props.js';
 import {C,baked,floorMat,lightAt,lampDir,uBake} from './light.js';
 import {makeHandheld} from './handheld.js';
+import {Clues,recTex} from './clues.js';
 import {animBody,canvas,tex,makeAgent,makeMonster,makeSlime,makeBody,slimeMesh,animAgent,freeAgent} from './agents.js';
 import {wallTex,floorTile,ceilTex,grungeTex,ductTex,overlay,lightMap,signTex,atlas,DECAL,handTex,tankTex,glow,lookOf} from './textures.js';
 export {makeAgent,makeMonster,makeSlime,makeBody,animBody,animAgent,freeAgent};
@@ -47,7 +48,7 @@ export class World{
   this.hemi=new THREE.HemisphereLight('#aebfc4','#2a2f30',.3);this.dir=new THREE.DirectionalLight('#c4d4da',.22);this.dir.position.set(.35,1,.25);s.add(this.hemi,this.dir);
   this.torch=new THREE.SpotLight('#ffeccb',0,30,.56,.8,.85);this.torch.position.set(.22,-.18,0);this.torch.target.position.set(0,-.12,-6);this.cam.add(this.torch,this.torch.target);
   this.fl=new THREE.PointLight('#cfe2ea',0,7.5,1.2);s.add(this.fl);
-  this.power=1;this.F={};this.f=-1;this.em=new THREE.MeshBasicMaterial({vertexColors:true});this.halo=new THREE.SpriteMaterial({map:glow(),color:'#dfeef2',transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false});this.init();this.setFloor(0);this.slime=new THREE.Group();this.bodies=new THREE.Group();s.add(this.slime,this.bodies);this.bk={};this.resize();addEventListener('resize',()=>this.resize())}
+  this.power=1;this.F={};this.f=-1;this.em=new THREE.MeshBasicMaterial({vertexColors:true});this.halo=new THREE.SpriteMaterial({map:glow(),color:'#dfeef2',transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false});this.init();this.setFloor(0);this.slime=new THREE.Group();this.bodies=new THREE.Group();s.add(this.slime,this.bodies);this.clues=new Clues(s);this.bk={};this.resize();addEventListener('resize',()=>this.resize())}
  resize(){const w=innerWidth,h=innerHeight;this.r.setSize(w,h,false);this.cam.aspect=w/h;this.cam.fov=w/h<1?86:72;this.cam.updateProjectionMatrix()}
  // 층은 처음 갈 때 만들고, 지나온 층은 바로 아래층만 남기고 치운다
  setFloor(f){if(this.f===f)return;const old=this.f;if(this.F[old])this.F[old].g.visible=false;this.f=f;if(!this.F[f])this.build(f);for(const k in this.F)if(+k!==f&&+k!==old)this.drop(k);const F=this.F[f];F.g.visible=true;this.dev=F.dev;this.signs=F.signs;this.holo=F.holo;this.hm=F.hm;this.shut=F.shut;this.exits=F.exits;this.fire=F.fire;for(const k in this.cl){this.cl[k].removeFromParent();this.cl[k].geometry.dispose();this.cl[k].material.dispose()}this.cl={}}
@@ -156,19 +157,20 @@ export class World{
    if(i.type==='steam'){put('steam');sc=scr(.3,.03,0,.885,-.24,0,'#5fae6a');wk=wreck(.04,1.27,.2,.6)}
    if(i.type==='com'){put('com');sc=scr(.5,.025,0,1.7,.206,0,'#5fae6a');wk=wreck(.08,1,.27,.85)}
    if(i.type==='lock'){put('lock');sc=scr(.5,.03,0,1.845,.062,0,'#5fae6a');wk=wreck(0,1.35,.12,.85)}
+   if(i.type==='rec'){loose('rec',0,0);sc=scr(.46,.3,0,1.55,-.004,0,'#ffffff');sc.material.map=recTex()}
    if(i.type==='exit'){put('gate');const L=loose('leaf',-1,-.24),R=loose('leaf',1,-.24);scr(3.9,2.6,0,1.3,-.33,0,'#dfeaf2');sc=scr(.7,.12,0,2.75,-.04,0,'#d0402f');F.exits.push([L,R]);g.add(plate(f,signTex('출구','#2f6f68',480,96),1.4,.28,0,2.98,-.02,0,i))}
    if(i.type==='stair'){const [a,b,c,d]=i.shaft,e=i.side==='E',X0=a*CW,X1=(c+1)*CW,Z0=b*CW,Z1=(d+1)*CW,fx=e?X0:X1,dir=e?1:-1;for(let q=0;q<7;q++){const u=fx+dir*(.75+q*.45),v=u+dir*.46;P.box(Math.min(u,v),i.up?0:-.02,Z0,Math.max(u,v),i.up?.3+q*.34:.04,Z1,C(q%2?'#50575a':'#454c4f'))}
     const zc=(Z0+Z1)/2,m=single(f,'shut',fx+dir*.35,0,zc,Math.PI/2,C(i.up?'#a0603c':'#6c777b'));m.position.set(fx+dir*.35,0,zc);m.rotation.y=Math.PI/2;s.add(m);M.put('lintel',fx+dir*.12,.14,zc,Math.PI/2,[2,1,1]);if(i.up)F.shut[i.id]=m;
     s.add(plate(f,signTex(i.up?'위층 계단':'내려가는 계단','#c8642f',480,96),1.7,.34,fx-dir*.04,2.86,(Z0+Z1)/2,e?-Math.PI/2:Math.PI/2))}
    F.dev[i.id]={g,sc,wk}}}
  // 장치 화면 색으로 상태 표시
- setState(P,sync){const f=this.f,on=P.lit||f!==P.f;this.P=P;this.sy=sync;this.syT=performance.now();this.lockT=f===P.f?P.lock||0:0;
+ setState(P,sync){const f=this.f,on=P.lit&&!(P.ev?.dark>sync)||f!==P.f;this.clues.set(P,f,sync);this.P=P;this.sy=sync;this.syT=performance.now();this.lockT=f===P.f?P.lock||0:0;
   for(const id in P.sab)if(ITEM[id].f===f&&!this.cl[id]&&!P.meet&&(ITEM[id].type==='gas'||ITEM[id].type==='steam')){const c=this.cl[id]=makeCloud(id);this.s.add(c)}
   for(const i of FI[f]){const d=this.dev[i.id];if(!d?.sc)continue;let c;
    if(d.wk){const bad=P.sab[i.id]!=null;d.wk.visible=bad;d.sc.material.color.set(bad?(performance.now()%700<350?'#e23c2a':'#3f120d'):i.type==='pow'&&!on?'#d9ab4c':on?'#4f9a55':'#1a2021');continue}
    if(i.type==='dev')c=f===P.f&&P.devs[i.id]===0?(performance.now()%900<450?'#e23c2a':'#3f120d'):'#4f9a55';
    else if(i.type==='breaker')c=on?'#5fae6a':'#e23c2a';else if(i.type==='bio')c=f!==P.f||P.bio.done>=P.bio.need?'#4f9a55':P.lit?'#d9ab4c':'#1a2021';
-   else if(i.type==='test')c=P.items[i.id]||!P.lit?'#28302e':'#74b09c';else if(i.type==='exit')c=P.fin?P.fin.open<sync?'#5fae6a':'#d9ab4c':'#e23c2a';else if(i.type==='ext'){d.sc.visible=!P.items[i.id];continue}else continue;d.sc.material.color.set(c)}
+   else if(i.type==='rec')c=on?'#ffffff':'#0c1212';else if(i.type==='test')c=P.items[i.id]||!P.lit?'#28302e':'#74b09c';else if(i.type==='exit')c=P.fin?P.fin.open<sync?'#5fae6a':'#d9ab4c':'#e23c2a';else if(i.type==='ext'){d.sc.visible=!P.items[i.id];continue}else continue;d.sc.material.color.set(c)}
   for(const k in this.shut)this.shut[k].userData.o=f===P.prev||(f!==P.f&&P.fl.indexOf(f)<P.fi);
   this.exO=P.fin?Math.min(1,Math.max(0,1-(P.fin.open-sync)/14000)):0;this.hm.color.set(P.fin?'#e2452f':'#7fb9bf');
   const k=P.slime.length+':'+f+':'+(P.slime.at(-1)?.x||0);if(k!==this.sk){this.sk=k;this.slime.clear();P.slime.forEach((q,i)=>{if(q.f!==f)return;const m=slimeMesh(q.r);m.position.set(q.x,.02+i*.0004,q.z);this.slime.add(m)})}
@@ -192,8 +194,8 @@ export class World{
   // 방금 쓰러진 사람은 무너져 내리고, 잡아먹히는 사람은 버둥거린다
   for(const k in this.bk){const m=this.bk[k],u=m.userData,e=(now-u.at)/1000;if(u.end||!m.visible)continue;animBody(m,u.eat?e*2.2:e,u.eat?e:-1);u.pool.scale.setScalar(Math.min(1,.15+e*(u.eat?.45:.3)));if(e>3)u.end=1}
   // 가스나 증기 속: 안개가 짙어지고 그 색으로 물든다
-  this.hz+=((haze?1:0)-this.hz)*Math.min(1,dt*2.2);if(haze)this.ht=haze;if(this.hz>.01){const h=this.hz,g=this.ht==='gas',T=TINT[this.ht],b=(g?.3:.5)*(.12+.88*p*cut),F2=this.s.fog,c=F2.color;F2.near+=(.1-F2.near)*h;F2.far+=((g?8.5:4.2)-F2.far)*h;c.r+=(T[0]*b-c.r)*h;c.g+=(T[1]*b-c.g)*h;c.b+=(T[2]*b-c.b)*h}
-  {const px=this.r.domElement.height/2/Math.tan(this.cam.fov*Math.PI/360),t=now/1000,u=this.dust.material.uniforms;u.uC.value.copy(this.cam.position);u.uT.value=t;u.uP.value=p;u.uB.value=bo;u.uH.value=px;u.uE.value=this.noTorch?0:1;
+  this.hz+=((haze?1:0)-this.hz)*Math.min(1,dt*2.2);if(haze)this.ht=haze;if(this.hz>.01){const h=this.hz,g=this.ht==='gas',T=TINT[this.ht],b=(g?.3:this.ht==='spore'?.17:this.ht==='cold'?.13:.5)*(.12+.88*p*cut),F2=this.s.fog,c=F2.color;F2.near+=(.1-F2.near)*h;F2.far+=((g?8.5:this.ht==='spore'?8:this.ht==='cold'?19:4.2)-F2.far)*h;c.r+=(T[0]*b-c.r)*h;c.g+=(T[1]*b-c.g)*h;c.b+=(T[2]*b-c.b)*h}
+  {const px=this.r.domElement.height/2/Math.tan(this.cam.fov*Math.PI/360),t=now/1000,u=this.dust.material.uniforms;u.uC.value.copy(this.cam.position);u.uT.value=t;u.uP.value=p;u.uB.value=bo;u.uH.value=px;u.uE.value=this.noTorch?0:1;u.uM.value+=((this.P?.ev&&this.P.f===this.f&&{spores:9,cold:6}[this.P.ev.k]||1)-u.uM.value)*Math.min(1,dt);this.clues.frame(dt,t,p*cut);
    let at=null,bd=196;const S=this.P?.sab||{},c=this.P?this.sy+(this.P.run?(now-this.syT)*(this.P.speed||1):0):0;
    for(const id in this.cl){const m=this.cl[id],v=m.material.uniforms,on=S[id]!=null&&!this.P.meet;v.uK.value+=((on?1:0)-v.uK.value)*Math.min(1,dt*(on?2:.9));if(on)v.uR.value=cloudR(m.userData.k,c-S[id]);v.uT.value=t;v.uH.value=px;v.uL.value=.1+.75*p*cut;m.visible=!this.duct&&!this.P?.meet;if(!on&&v.uK.value<.02){m.removeFromParent();m.geometry.dispose();m.material.dispose();delete this.cl[id]}}
    for(const id in S){const w=this.dev[id]?.wk?.userData.at;if(!w||ITEM[id].type==='gas'||ITEM[id].type==='steam')continue;const d=(w.x-this.cam.position.x)**2+(w.z-this.cam.position.z)**2;if(d<bd){bd=d;at=w}}

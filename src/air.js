@@ -5,17 +5,17 @@ const V3=THREE.Vector3,W=9,H=3.2;
 /* 먼지: 카메라 둘레 9m 상자를 계속 되감아 쓰므로 걸으면 스쳐 지나간다. 정전 때는 손전등 빛줄기 안에서만 반짝인다 */
 export function makeDust(n=520){const p=new Float32Array(n*3),r=new Float32Array(n);for(let i=0;i<n;i++){p[i*3]=Math.random()*W;p[i*3+1]=Math.random()*H;p[i*3+2]=Math.random()*W;r[i]=Math.random()}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('r',new THREE.BufferAttribute(r,1));
- const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uC:{value:new V3()},uT:{value:0},uP:{value:1},uB:{value:0},uH:{value:600},uE:{value:1}},
-  vertexShader:`attribute float r;uniform vec3 uC;uniform float uT,uP,uB,uH,uE;varying float vA;
+ const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uC:{value:new V3()},uT:{value:0},uP:{value:1},uB:{value:0},uH:{value:600},uE:{value:1},uM:{value:1}},
+  vertexShader:`attribute float r;uniform vec3 uC;uniform float uT,uP,uB,uH,uE,uM;varying float vA;
 void main(){vec3 q=position+vec3(sin(uT*.21+r*40.)*.5+uT*.05*(r-.5),sin(uT*.13+r*70.)*.35-uT*.012*r,cos(uT*.17+r*55.)*.5);vec3 o=vec3(uC.x-${W/2}.,0.,uC.z-${W/2}.);q.xz=mod(q.xz-o.xz,${W}.)+o.xz;q.y=mod(q.y,${H});
 vec4 v=viewMatrix*vec4(q,1.);float d=-v.z,L=length(v.xyz);gl_Position=projectionMatrix*v;
 vec3 t=normalize(v.xyz-vec3(.22,-.18,0.));float cone=smoothstep(.8,.96,dot(t,vec3(-.035,-.1,-.994)))*uE,tw=.6+.4*sin(uT*(1.+r*2.)+r*90.);
-vA=(uP*.16+uB*cone*3.4/(1.+L*L*.3)+(1.-uP)*(1.-uB)*.2)*tw*smoothstep(.25,.7,d)*(1.-smoothstep(3.2,4.5,L));
+vA=uM*(uP*.16+uB*cone*3.4/(1.+L*L*.3)+(1.-uP)*(1.-uB)*.2)*tw*smoothstep(.25,.7,d)*(1.-smoothstep(3.2,4.5,L));
 gl_PointSize=vA<.01||d<.1?0.:clamp((.007+.013*r*r+uB*.009)*uH/d,1.2,16.);}`.replaceAll(`${W/2}.`,(W/2).toFixed(1)),
   fragmentShader:`varying float vA;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.,.94,.82)*vA*(1.-smoothstep(.25,1.,d)),1.);}`});
  const o=new THREE.Points(g,m);o.frustumCulled=false;o.renderOrder=5;return o}
 /* 가스와 증기: 설비에서부터 문을 돌아 번져 나가는 뭉게구름 */
-export const TINT={gas:[.42,.58,.12],steam:[.78,.82,.84]};
+export const TINT={gas:[.42,.58,.12],steam:[.78,.82,.84],spore:[.62,.56,.34],cold:[.55,.68,.8]};
 export function makeCloud(id){const k=ITEM[id].type,P=[],D=[],R=[];for(const [c,d] of flow(id)){const x=(c%GW+.5)*CW,z=(Math.floor(c/GW)+.5)*CW;for(let i=0;i<(d<5?2:1);i++){P.push(x+Math.random()*1.4-.7,k==='gas'?.35+Math.random()*1.2:.6+Math.random()*1.9,z+Math.random()*1.4-.7);D.push(d+Math.random());R.push(Math.random())}}
  const g=new THREE.BufferGeometry(),F=THREE.Float32BufferAttribute;g.setAttribute('position',new F(P,3));g.setAttribute('d',new F(D,1));g.setAttribute('r',new F(R,1));
  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uR:{value:0},uT:{value:0},uH:{value:600},uK:{value:0},uL:{value:1},uC:{value:new V3(...TINT[k])}},

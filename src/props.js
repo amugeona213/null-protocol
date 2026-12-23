@@ -5,14 +5,20 @@ import INFO from './assets/props.json';
 import TC from './assets/props_c.webp';
 import TN from './assets/props_n.webp';
 import TO from './assets/props_o.webp';
+import RAW2 from './assets/clues.bin';
+import INFO2 from './assets/clues.json';
+import TC2 from './assets/clues_c.webp';
+import TN2 from './assets/clues_n.webp';
+import TO2 from './assets/clues_o.webp';
 import {CW,GW,GH,TR,grid} from './map.js';
 import {unpack,load} from './skin.js';
 import {C,lightAt,uBake} from './light.js';
-const G={},read=unpack(RAW);const geo=n=>G[n]=G[n]||(g=>({p:g.attributes.position.array,n:g.attributes.normal.array,u:g.attributes.uv.array,t:g.attributes.tm.array,i:g.index.array}))(read(INFO[n],'tm'));
+// 두 벌: 0 시설의 물건(art/props.py), 1 단서와 기록기(art/clues.py)
+const G={},read=[unpack(RAW),unpack(RAW2)],PIC=[[TC,TN,TO],[TC2,TN2,TO2]];const geo=n=>G[n]=G[n]||(g=>({s:INFO2[n]?1:0,p:g.attributes.position.array,n:g.attributes.normal.array,u:g.attributes.uv.array,t:g.attributes.tm.array,i:g.index.array}))(INFO2[n]?read[1](INFO2[n],'tm'):read[0](INFO[n],'tm'));
 export const uGlow={value:new THREE.Color(1,1,1)};
-let MT;
+const MT=[];
 // 구운 색·주름·거칠기 그림을 쓰고, 구워 둔 천장등 빛(bl)을 받는 재질. 쇠와 유리에는 천장의 긴 등이 비친다
-export function propMat(){if(MT)return MT;const o={value:load(TO,0,1024)},m=MT=new THREE.MeshPhongMaterial({map:load(TC,1,1536),normalMap:load(TN,0,1536),vertexColors:true});m._keep=1;for(const t of [m.map,m.normalMap,o.value])t._keep=1;
+export function propMat(k=0){if(MT[k])return MT[k];const [c,n,r]=PIC[k],o={value:load(r,0,k?512:1024)},m=MT[k]=new THREE.MeshPhongMaterial({map:load(c,1,k?512:1536),normalMap:load(n,0,k?512:1536),vertexColors:true});m._keep=1;for(const t of [m.map,m.normalMap,o.value])t._keep=1;
  m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uBake,uGlow,uO:o});
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 bl;attribute float em;varying vec3 vBl;varying float vEm;').replace('#include <begin_vertex>','#include <begin_vertex>\nvBl=bl;vEm=em;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uBake,uGlow;uniform sampler2D uO;varying vec3 vBl;varying float vEm;')
@@ -27,12 +33,12 @@ reflectedLight.indirectSpecular+=L*e*(F0+(1.-F0)*r*gl*.5)*orm.r;}`)};m.customPro
 export class Pile{
  constructor(f){this.f=f;this.p=[];this.n=[];this.u=[];this.c=[];this.l=[];this.e=[];this.i=[]}
  // 물건 하나를 놓는다. a: 돌린 각도(0이면 -z를 본다), k: 크기 [가로,높이,세로], tint: 칠, own: 따로 움직이는 물건이면 제자리 좌표로
- put(name,x,y,z,a=0,k=[1,1,1],tint=null,own=false){const g=geo(name),b=this.p.length/3,s=Math.sin(a),c=Math.cos(a),n=g.p.length/3,{p,n:N,u,t}=g;
+ put(name,x,y,z,a=0,k=[1,1,1],tint=null,own=false){const g=geo(name),b=this.p.length/3,s=(this.s=g.s,0)||Math.sin(a),c=Math.cos(a),n=g.p.length/3,{p,n:N,u,t}=g;
   for(let i=0;i<n;i++){const X=p[i*3]*k[0],Y=p[i*3+1]*k[1],Z=p[i*3+2]*k[2];let nx=N[i*3]/k[0],ny=N[i*3+1]/k[1],nz=N[i*3+2]/k[2];const d=1/(Math.hypot(nx,ny,nz)||1);nx*=d;ny*=d;nz*=d;
    const wx=X*c+Z*s,wz=Z*c-X*s,mx=nx*c+nz*s,mz=nz*c-nx*s,W=t[i*2];if(own){this.p.push(X,Y,Z);this.n.push(nx,ny,nz)}else{this.p.push(x+wx,y+Y,z+wz);this.n.push(mx,ny,mz)}
    this.u.push(u[i*2]/65535,u[i*2+1]/65535);const l=lightAt(this.f,x+wx+mx*.15,y+Y,z+wz+mz*.15,mx,ny,mz);this.l.push(l[0],l[1],l[2]);this.e.push(t[i*2+1]);if(tint&&W)this.c.push(1+(tint.r-1)*W,1+(tint.g-1)*W,1+(tint.b-1)*W);else this.c.push(1,1,1)}
   for(let i=0;i<g.i.length;i++)this.i.push(b+g.i[i]);return this}
- mesh(){const g=new THREE.BufferGeometry(),F=THREE.Float32BufferAttribute;g.setAttribute('position',new F(this.p,3));g.setAttribute('normal',new F(this.n,3));g.setAttribute('uv',new F(this.u,2));g.setAttribute('color',new F(this.c,3));g.setAttribute('bl',new F(this.l,3));g.setAttribute('em',new F(this.e,1));g.setIndex(this.i);g.computeBoundingSphere();return new THREE.Mesh(g,propMat())}}
+ mesh(){const g=new THREE.BufferGeometry(),F=THREE.Float32BufferAttribute;g.setAttribute('position',new F(this.p,3));g.setAttribute('normal',new F(this.n,3));g.setAttribute('uv',new F(this.u,2));g.setAttribute('color',new F(this.c,3));g.setAttribute('bl',new F(this.l,3));g.setAttribute('em',new F(this.e,1));g.setIndex(this.i);g.computeBoundingSphere();return new THREE.Mesh(g,propMat(this.s))}}
 export const single=(f,name,x,y,z,a,tint)=>new Pile(f).put(name,x,y,z,a,[1,1,1],tint,true).mesh();
 // 구역(16m)마다 나눠 담아서 화면 밖의 구역은 그리지 않는다
 export class Piles{constructor(f){this.f=f;this.m=new Map()}
