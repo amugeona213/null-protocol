@@ -174,3 +174,10 @@ input.no{border-color:var(--rt)!important;background:#2a1210!important}.err{bord
 @media (max-height:480px){.card.mach .x{position:absolute;right:16px;top:12px;margin:0;z-index:3}}
 .lcd .ico{height:1em;margin-top:-3px;margin-bottom:-3px}
 .lcd.bad span{padding-left:26px;text-indent:-26px}
+/* 음성 */
+#vt{position:fixed;left:50%;bottom:calc(24% + env(safe-area-inset-bottom));transform:translate(-50%,8px);max-width:min(440px,calc(100vw - 32px));padding:11px 16px;border-radius:12px;background:rgba(10,17,16,.94);color:#e9e4d4;font-weight:600;font-size:15px;line-height:1.45;text-align:center;word-break:keep-all;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s,transform .18s,visibility .18s;z-index:10;box-shadow:inset 0 0 0 1.5px rgba(143,224,138,.4)}#vt.on{opacity:1;visibility:visible;transform:translate(-50%,0)}#vt.bad{box-shadow:inset 0 0 0 1.5px rgba(226,65,45,.7)}#vt.tap{box-shadow:inset 0 0 0 1.5px #f0c069}
+.mk .ico{font-size:20px}#mf .mk{flex:none;width:52px;min-height:48px;padding:0;justify-content:center;display:flex;align-items:center}.mk.on,#tb [data-a=mic].on{color:#8fe08a;box-shadow:inset 0 0 0 calc(1.5px + var(--mic,0)*5px) #8fe08a}
+.vs{display:flex;align-items:center;gap:12px}.vs .mk{flex:none;display:flex;align-items:center;gap:8px;min-height:48px}.vs .mk b{font-weight:700}.vs p{line-height:1.4}
+.pl div>.ico{display:none;flex:none;font-size:16px;color:#8fa3a0}.pl div.mic>.ico{display:block}.pl div.talk>.ico{color:#8fe08a;transform:scale(1.25)}
+.tag span .ico{font-size:1.05em;margin-right:4px;color:#8fe08a;vertical-align:-.12em}
+#vn{display:none;padding-top:8px;font-size:14px;font-weight:600;color:#8fe08a}#vn.on{display:block}#vn::before{content:"말하는 중: "}

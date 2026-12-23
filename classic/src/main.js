@@ -3,6 +3,7 @@ import {$,$$,Q,DEV,SPEED,esc,fmt,rid,clamp,josa,rnd,SYS,PHASES,CLASSES,JOB_CATS,
 import {CW,GW,GH,ROOMS,ITEMS,ITEM,TERMS,TABLE,QUAR,HALL,grid,roomAt,los,slide,DOORS} from './map.js';
 import {World,makeAgent,animAgent} from './world.js';
 import {Net} from './net.js';
+import {voiceSetup,startMic,stopMic,releaseMic,micOn,mix} from '../../src/voice.js';
 import {HOST,initLobby,addBot,removePlayer,setMode,onPeerMsg,onPeerLeave,hostPos,startGame,backToLobby,act as hostAct} from './host.js';
 import {initAudio,sfx,setVol,getVol} from './audio.js';
 import {GAMES} from './games.js';
@@ -72,16 +73,16 @@ function onSay(m){
  if(m.sid&&m.sid!==mySid){lastSay=m.sid;bubbles[m.sid]={t:m.text,until:performance.now()+Math.max(4500,m.text.length*170)};sfx.msg()}
  const p=pl(m.sid);chatLog.push({n:m.name,c:p?COLORS[p.ci%20]:'#888',x:m.text,at:performance.now(),p});if(chatLog.length>60)chatLog.shift();drawChat()}
 function feed(t,k='',ms=4500){const f=$('#feed');if([...f.children].some(x=>x.textContent===t))return;const d=document.createElement('div');d.className=k;d.textContent=t;f.append(d);while(f.children.length>3)f.firstChild.remove();setTimeout(()=>d.remove(),ms)}
-function fail(t){err=t;found();try{net?.room?.leave()}catch(e){}net=null;isHost=false;hostNet=null;L=P=ME=S=null;clearInterval(helloIv);clearAgents();closePanel();$('#meet').classList.remove('on');screen='home';unlock();render()}
+function fail(t){err=t;found();net?.close();releaseMic();net=null;isHost=false;hostNet=null;L=P=ME=S=null;clearInterval(helloIv);clearAgents();closePanel();$('#meet').classList.remove('on');screen='home';unlock();render()}
 
 /* ---------- 방 만들기 / 들어가기 ---------- */
 let helloIv,lostIv,joinArg;
 const hi=()=>{if(!isHost&&!hostNet&&net?.id)net.send({t:'hello',name:joinArg[2],rank:rankOf(PROF.xp)})};
-function newNet(){const x=new Net();x.on('msg',(m,f)=>x===net&&onMsg(m,f));x.on('stream',onStream);x.on('join',()=>x===net&&hi());x.on('leave',id=>{if(x!==net)return;if(isHost)onPeerLeave(id);else if(id===hostNet)lost()});return x}
+function newNet(){const x=new Net();x.hostId=()=>hostNet;x.on('msg',(m,f)=>x===net&&onMsg(m,f));x.on('join',()=>x===net&&hi());x.on('leave',id=>{if(x!==net)return;if(isHost)onPeerLeave(id);else if(id===hostNet)lost()});return x}
 // 방장과 끊기면(전화가 오거나 앱을 바꾼 경우 등) 저절로 다시 붙는다
 function lost(){if(!L&&!P)return fail('방장과 연결이 끊겼어요.');hostNet=null;const t0=Date.now();let n=0;$('#lost').hidden=false;hi();clearInterval(lostIv);
  lostIv=setInterval(async()=>{const t=Date.now()-t0;if(hostNet||!net)return found();if(t>60000){found();return fail('방장과 연결이 끊겼어요. 방 코드로 다시 들어가 보세요.')}
-  if(t>8000+n*16000){n++;const old=net;try{old.room?.leave();old.bc?.close()}catch(e){}const x=net=newNet();try{await x.connect(joinArg[0],joinArg[1])}catch(e){return}}hi()},2000)}
+  if(t>8000+n*16000){n++;const old=net;old.close();const x=net=newNet();try{await x.connect(joinArg[0],joinArg[1])}catch(e){return}}hi()},2000)}
 const found=()=>{clearInterval(lostIv);$('#lost').hidden=true};
 addEventListener('pagehide',()=>{if(isHost)net?.send({t:'bye'})});
 async function begin(code,host,local,after){
@@ -142,8 +143,8 @@ function hud(){
  html('#tr',`${ME.job?`<h3>${ME.job.n}${ME.dec?' <span style="color:#ff9d8c">기만</span>':''}</h3><p>${esc(ME.job.d)}</p><div class="lbl" style="margin-top:5px"><span>내 비밀 목표</span><span>${Math.round(ME.job.v*100)}%</span></div><div class="bar" style="margin-bottom:0"><i style="width:${ME.job.v*100}%"></i></div>`:'<h3>직책을 고르세요</h3>'}<div class="todo">${todo.t}</div>`);
  html('#offer',P.meet?'':ME.offers.map(o=>o.out?`<div class="o">${esc(o.name)}의 답을 기다리는 중 (${cd(o.exp,'','초')})<div class="row"><button class="b line" data-a="ocancel" data-v="${o.id}">취소</button></div></div>`:`<div class="o"><b>${esc(o.name)}</b>의 거래 제안<br>${o.label} 카드 ↔ ${o.want==null?'아무 카드':SYS[o.want].n+' 카드'} (${cd(o.exp,'','초')})<div class="row"><button class="b" data-a="oview" data-v="${o.id}">${touch?'':'<kbd>Y</kbd> '}받기</button><button class="b line" data-a="ono" data-v="${o.id}">${touch?'':'<kbd>N</kbd> '}거절</button></div></div>`).join(''));
  const c=clock(),pw=ME.dec&&P.ph>0?`<span class="pw ${ME.cd.emp<=c?'on':''}"><kbd>Q</kbd>기습 ${ME.cd.emp>c?cd(ME.cd.emp,'','초'):''}</span><span class="pw ${ME.cd.sabo<=c?'on':''}"><kbd>X</kbd>방해 ${ME.cd.sabo>c?cd(ME.cd.sabo,'','초'):''}</span>`:'';
- html('#keys',pw+`<span><kbd>Tab</kbd>수첩</span><span><kbd>M</kbd>지도</span><span><kbd>T</kbd>말하기</span><span><kbd>V</kbd>${micOn?'마이크 켜짐':'마이크'}</span>`);
- if(touch)html('#tb',`${ME.dec&&P.ph>0?`<button class="pw" data-a="emp" ${ME.cd.emp>c?'disabled':''}>기습</button><button class="pw" data-a="sabo" ${ME.cd.sabo>c?'disabled':''}>방해</button>`:'<i></i><i></i>'}<button class="act" data-a="act" id="ab">조사</button><button data-a="note">수첩</button><button data-a="map">지도</button><button data-a="talk">말하기</button><button data-a="mic">${micOn?'음성<br>켜짐':'음성'}</button>`);
+ html('#keys',pw+`<span><kbd>Tab</kbd>수첩</span><span><kbd>M</kbd>지도</span><span><kbd>T</kbd>말하기</span><span><kbd>V</kbd>${micOn()?'마이크 켜짐':'마이크'}</span>`);
+ if(touch)html('#tb',`${ME.dec&&P.ph>0?`<button class="pw" data-a="emp" ${ME.cd.emp>c?'disabled':''}>기습</button><button class="pw" data-a="sabo" ${ME.cd.sabo>c?'disabled':''}>방해</button>`:'<i></i><i></i>'}<button class="act" data-a="act" id="ab">조사</button><button data-a="note">수첩</button><button data-a="map">지도</button><button data-a="talk">말하기</button><button data-a="mic">${micOn()?'음성<br>켜짐':'음성'}</button>`);
  const st=ME.stun>c&&!P.meet,q=ME.quar>c&&!P.meet,d=$('#down');d.className=st?'on':q?'on q':'';html(d,st?`<div><h2>기습당했습니다</h2><p>누군가 일으켜 주거나 ${cd(ME.stun,'','초')} 뒤에 일어납니다.</p></div>`:q?`<div><h2>격리 중</h2><p>${cd(ME.quar,'','초')} 뒤에 문이 열립니다.</p></div>`:'')}
 function drawChat(){
  if(P?.meet){const m=$('#ml');html(m,chatLog.map(l=>`<div><b style="color:${l.c==='#f0e2c0'||l.c==='#b7d04a'?'#6d6a3a':l.c}">${esc(l.n)}</b>${esc(l.x)}</div>`).join('')||'<p class="mut">먼저 말을 꺼내 보세요. 누가 어디에 있었는지부터 맞춰 보면 좋아요.</p>');m.scrollTop=1e6}
@@ -153,7 +154,7 @@ function drawChat(){
 let myVote=null,readyId=0;
 function meetUI(){
  const m=P.meet,el=$('#meet');el.classList.toggle('on',!!m);el.dataset.stage=m?.stage||'';$('#hud').hidden=!!m;if(!m){myVote=null;el._k=null;return}
- if(!el._k){el._k=1;el.innerHTML='<div id="mh"></div><div id="ml"></div><div id="mv"></div><form id="mf"><input id="mi" maxlength="120" autocomplete="off" placeholder="모두에게 말하기"><button class="b">보내기</button></form>';drawChat()}
+ if(!el._k){el._k=1;el.innerHTML='<div id="mh"></div><div id="ml"></div><div id="mv"></div><form id="mf"><button type="button" class="b line mk" data-a="mic">마이크</button><input id="mi" maxlength="120" autocomplete="off" placeholder="모두에게 말하기"><button class="b">보내기</button></form>';drawChat()}
  const why=m.type==='body'?`${josa(esc(m.by),'이/가')} ${m.room}에 쓰러진 ${josa(esc(m.victim),'을/를')} 발견했습니다.`:m.type==='call'?`${josa(esc(m.by),'이/가')} 비상 회의를 열었습니다.`:'최종 경쟁을 앞둔 마지막 회의입니다.';
  const left=`<b data-meet>${fmt(m.end-performance.now())}</b>`;
  if(m.stage==='result'){const r=m.res;
@@ -224,12 +225,17 @@ document.addEventListener('input',e=>{if(e.target.id==='vol')setVol(+e.target.va
 document.addEventListener('submit',e=>{e.preventDefault();const i=e.target.querySelector('input');if(i.value.trim())act({type:'say',text:i.value});i.value='';if(e.target.id==='cf')closeChat()});
 
 /* ---------- 말하기와 음성 ---------- */
-let chatting=false,micOn=false;const streams={};
+let chatting=false;
 function openChat(){if(!inGame()||P.meet)return;unlock();chatting=true;document.body.classList.add('chatting');html('#qk',QUICK.map(q=>`<button type="button" data-a="say" data-v="${q}">${q}</button>`).join(''));$('#cf').hidden=false;drawChat();$('#ci').focus({preventScroll:true})}
 function closeChat(){if(!chatting)return;chatting=false;document.body.classList.remove('chatting');$('#cf').hidden=true;$('#ci').blur();drawChat();relock()}
-async function toggleMic(){if(!net)return;if(micOn){net.stopMic();micOn=false}else try{await net.startMic();micOn=true;feed('마이크를 켰습니다. 가까이 있는 사람에게 들립니다.','me')}catch(e){feed('마이크를 쓸 수 없어요. 브라우저의 마이크 권한을 확인해 주세요.','me bad')}if(P)hud()}
-function onStream(s,id){let a=streams[id];if(!a){a=streams[id]=new Audio();a.autoplay=true}a.srcObject=s;a.play().catch(()=>{})}
-function voiceMix(){for(const id in streams){const p=P?.players.find(x=>x.net===id),a=p&&ag.get(p.sid);let v=1;if(inGame()&&!P.meet&&a){const d=Math.hypot(a.x-me.x,a.z-me.z);v=p.stun?0:clamp(1.15-d/13,0,1)*(los(a.x,a.z,me.x,me.z)?1:.35)}streams[id].volume=v;streams[id].muted=v<.02}}
+// 말하기 말고 목소리: 켜고 끄기, 알림, 거리에 따른 크기
+const inApp=/KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(|Line\//i.test(navigator.userAgent);
+const micErr=e=>!navigator.mediaDevices?.getUserMedia||inApp?'이 앱 안에서는 마이크를 쓸 수 없어요. 주소를 복사해 크롬이나 사파리에서 열어 주세요.':e?.name==='NotFoundError'?'마이크를 찾지 못했어요. 마이크나 이어폰이 꽂혀 있는지 확인해 주세요.':e?.name==='NotReadableError'?'다른 앱이 마이크를 쓰고 있어요. 통화나 녹음 앱을 닫고 다시 눌러 주세요.':/iPhone|iPad|Macintosh.*Mobile/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform)?'마이크 권한이 꺼져 있어요. 주소창의 버튼을 누르고 웹 사이트 설정에서 마이크를 허용한 뒤 새로 고쳐 주세요.':'마이크 권한이 꺼져 있어요. 주소창 왼쪽의 버튼을 눌러 마이크를 허용한 뒤 다시 눌러 주세요.';
+let vsT;function vsay(t,k='',ms=5200){const e=$('#vt');clearTimeout(vsT);e.textContent=t;e.className=t?'on '+k:'';if(t&&ms)vsT=setTimeout(()=>e.className='',ms)}
+voiceSetup({ctx:()=>null,tell:k=>k==='tap'?vsay('화면을 한 번 누르면 다른 사람의 목소리가 들립니다','tap',0):k==='cut'?vsay('마이크가 끊겼어요. 음성 버튼을 다시 눌러 주세요.','bad'):vsay('')});
+async function toggleMic(){if(!net)return;if(micOn()){stopMic();vsay('마이크를 껐습니다.','',1800)}else try{await startMic();vsay('마이크를 켰습니다. 가까이 있는 사람에게 들립니다. 회의에서는 모두에게 들립니다.')}catch(e){vsay(micErr(e),'bad',8000)}if(P)hud()}
+const volOf=id=>{if(!inGame()||P.meet)return 1;const p=P.players.find(x=>x.net===id),a=p&&ag.get(p.sid);if(!a||p.stun)return 0;const d=Math.hypot(a.x-me.x,a.z-me.z);return clamp(1-(d-4)/14,0,1)*(los(a.x,a.z,me.x,me.z)?1:.5)};
+setInterval(()=>{if(net){mix(volOf);for(const b of $$('.mk'))b.classList.toggle('on',micOn())}},150);
 
 /* ---------- 조작 ---------- */
 const keys={};let look={x:0,y:0},stick={x:0,y:0};const cv=$('#cv');
@@ -240,11 +246,12 @@ addEventListener('keydown',e=>{
  const typing=/INPUT|TEXTAREA/.test(document.activeElement?.tagName)&&document.activeElement.type!=='range';
  if(e.code==='Escape'){if(chatting)closeChat();else if(panel&&panel.k!=='job'){closePanel()}return}
  if(typing||!inGame())return;
+ if(e.code==='KeyV'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){toggleMic();return}
  if(panel){if(e.code==='Tab'&&panel.k==='note'||e.code==='KeyM'&&panel.k==='map'||e.code==='KeyE'&&!['job','game'].includes(panel.k)){e.preventDefault();A.close()}return}
  if(P.meet)return;if(e.ctrlKey||e.metaKey||e.altKey)return;
  keys[e.code]=true;if(e.repeat)return;
  const of=ME.offers.find(o=>!o.out);
- switch(e.code){case 'KeyE':doAct();break;case 'KeyR':doHelp();break;case 'KeyQ':doEmp();break;case 'KeyX':A.sabo();break;case 'Tab':e.preventDefault();open('note');break;case 'KeyM':open('map');break;case 'KeyT':case 'Enter':e.preventDefault();openChat();break;case 'KeyV':toggleMic();break;case 'KeyY':of&&A.oview(of.id);break;case 'KeyN':of&&A.ono(of.id);break}
+ switch(e.code){case 'KeyE':doAct();break;case 'KeyR':doHelp();break;case 'KeyQ':doEmp();break;case 'KeyX':A.sabo();break;case 'Tab':e.preventDefault();open('note');break;case 'KeyM':open('map');break;case 'KeyT':case 'Enter':e.preventDefault();openChat();break;case 'KeyY':of&&A.oview(of.id);break;case 'KeyN':of&&A.ono(of.id);break}
  if(/^Arrow|Space/.test(e.code))e.preventDefault()});
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>{for(const k in keys)keys[k]=false});addEventListener('resize',()=>view=-1);
 let drag=null;
@@ -343,7 +350,7 @@ function loop(t){
   aim=findAim();const x=aimText(aim);html('#prompt',touch?(x?.[1]?'<button class="b main" data-a="help">일으키기</button>':''):x?x.map(y=>`<div>${y}</div>`).join(''):locked()||touch||panel||chatting?'':'<div><em>화면을 누르면 마우스로 둘러볼 수 있습니다</em></div>');$('#cross').style.opacity=panel?0:aim?1:.55;
   if(touch){const b=$('#ab');if(b){const y=x?.[0].replace(/<[^>]+>/g,'')||'가까이 가세요';if(b.textContent!==y)b.textContent=y;b.disabled=!x||x[0].includes('<em>')}}
   if(panel&&(panel.k==='map'||panel.k==='cctv')){const c=$('#panel canvas');if(c)drawMap(c.getContext('2d'),panel.k==='cctv')}
-  if(t-uiAt>200){uiAt=t;padMap();world.setState(P,clock());hud();if(panel&&panel.k!=='game')drawPanel();drawChat();voiceMix();for(const e of $$('[data-exp]')){const r=+e.dataset.exp-clock();const w=e.dataset.f?fmt(r):e.textContent.replace(/\d+/,Math.max(0,Math.ceil(r/1000)));if(e.textContent!==w)e.textContent=w}const m=$('[data-meet]');if(m&&P.meet)m.textContent=fmt(P.meet.end-performance.now())}}
+  if(t-uiAt>200){uiAt=t;padMap();world.setState(P,clock());hud();if(panel&&panel.k!=='game')drawPanel();drawChat();for(const e of $$('[data-exp]')){const r=+e.dataset.exp-clock();const w=e.dataset.f?fmt(r):e.textContent.replace(/\d+/,Math.max(0,Math.ceil(r/1000)));if(e.textContent!==w)e.textContent=w}const m=$('[data-meet]');if(m&&P.meet)m.textContent=fmt(P.meet.end-performance.now())}}
  marker()}
 function project(x,y,z){v3.set(x,y,z).project(world.cam);return {x:(v3.x+1)/2*innerWidth,y:(1-v3.y)/2*innerHeight,f:v3.z<1}}
 function drawTags(t){

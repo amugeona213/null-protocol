@@ -1,9 +1,10 @@
 // 네트워크: Trystero(P2P) 또는 같은 브라우저 탭끼리(BroadcastChannel)
 import {joinRoom} from 'trystero';
 import {Q,rid} from './data.js';
+import {Link} from '../../src/voice.js';
 const APP_ID='null-protocol.game.v2';
 export class Net{
- constructor(){this.h={msg:[],join:[],leave:[],stream:[]};this.id=null;this.peers=new Set()}
+ constructor(){this.h={msg:[],join:[],leave:[]};this.id=null;this.peers=new Set()}
  on(e,f){this.h[e].push(f)}
  emit(e,...a){for(const f of this.h[e]){try{f(...a)}catch(err){console.error(err)}}}
  async connect(code,local){
@@ -19,19 +20,16 @@ export class Net{
   const relay=Q.get('relay');
   this.room=joinRoom({appId:APP_ID,identity:'none',...(relay?{relayConfig:{urls:[relay]}}:{})},'np-'+code);
   this.act=this.room.makeAction('np');
-  this.act.onMessage((d,c)=>this.emit('msg',d,c.peerId));
-  this.room.onPeerJoin(c=>{add(c.peerId);if(this.mic)this.room.addStream(this.mic,{target:c.peerId}).catch(()=>{})});
-  this.room.onPeerLeave(c=>del(c.peerId));
-  this.room.onPeerStream((s,c)=>this.emit('stream',s,c.peerId));
+  const v=this.voice=new Link(this);
+  this.act.onMessage((d,c)=>d?.t==='~v'?v.recv(d,c.peerId):this.emit('msg',d,c.peerId));
+  this.room.onPeerJoin(c=>{add(c.peerId);v.join(c.peerId)});
+  this.room.onPeerLeave(c=>{del(c.peerId);v.leave(c.peerId)});
+  this.room.onPeerStream((s,c)=>v.stream(s,c));
   this.room.onError(e=>console.warn('room',e.code||e));
   this.id=(await this.room.getSelf()).peerId;
  }
  send(d,to){
   if(this.local){this.bc?.postMessage({k:'d',from:this.id,to:to||null,d});return}
   if(this.act)this.act.send(d,to?{target:to}:undefined).catch(()=>{})}
- async startMic(){
-  if(!this.mic){this.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-   if(this.room)await this.room.addStream(this.mic).catch(()=>{})}
-  this.mic.getAudioTracks().forEach(t=>t.enabled=true)}
- stopMic(){this.mic?.getAudioTracks().forEach(t=>t.enabled=false)}
+ close(){this.voice?.close();try{this.room?.leave();this.bc?.close()}catch(e){}}
 }

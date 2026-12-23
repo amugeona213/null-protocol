@@ -15,7 +15,7 @@ export const CHOKE=20000,LOCK=14000; // 독가스를 견디는 시간, 방화문
 /* ---------- 로비 ---------- */
 export function initLobby(net,code,name,rank,toMe){
  Object.assign(HOST,{net,toMe,seq:2,G:null,lobby:{code,mode:6,lv:1,side:'',players:[{sid:'P1',net:net.id,name,bot:false,rank}]}});last=now();setInterval(tick,100)}
-export const lobbyView=()=>{const l=HOST.lobby;return {code:l.code,mode:l.mode,lv:l.lv,side:l.side,players:l.players.map(({sid,name,bot,rank})=>({sid,name,bot,rank}))}};
+export const lobbyView=()=>{const l=HOST.lobby;return {code:l.code,mode:l.mode,lv:l.lv,side:l.side,players:l.players.map(({sid,net,name,bot,rank})=>({sid,net,name,bot,rank}))}};
 const uniq=(name,list)=>{let n=name,i=2;while(list.some(p=>p.name===n))n=name.slice(0,8)+i++;return n};
 export function castLobby(){const v=lobbyView();for(const p of HOST.lobby.players)if(!p.bot)deliver(p.net,{t:'lobby',lobby:v,you:p.sid})}
 function deliver(net,msg){if(net===HOST.net.id)HOST.toMe(msg);else if(net)HOST.net.send(msg,net)}
@@ -41,7 +41,7 @@ export function onPeerLeave(net){const G=HOST.G;
  if(G){const p=byNet(net);if(p){p.on=false;p.offAt=now();HOST.dirty=true;checkMeet()}}
  const l=HOST.lobby;if(l){const n=l.players.length;l.players=l.players.filter(p=>p.net!==net);if(!G&&l.players.length!==n)castLobby()}}
 const byNet=net=>Object.values(HOST.G.P).find(p=>p.net===net);
-function setPos(p,d){if(!Array.isArray(d)||d.length<4||d.some(v=>!Number.isFinite(v))||p.tpn!==d[4])return;p.x=d[0];p.z=d[1];p.yaw=d[2];p.mv=d[3]}
+function setPos(p,d){if(!Array.isArray(d)||d.length<4||d.some(v=>!Number.isFinite(v))||p.tpn!==d[4])return;p.x=d[0];p.z=d[1];p.yaw=d[2];p.mv=d[3];p.pit=Number.isFinite(d[5])?d[5]:0}
 export const hostPos=d=>{const p=HOST.G?.P.P1;if(p)setPos(p,d)};
 
 /* ---------- 게임 만들기 ---------- */
@@ -269,7 +269,9 @@ function tick(){const t=now(),real=Math.min(t-last,3000);last=t;const G=HOST.G;i
    if(!p.duct&&p.drip>c&&Math.hypot(p.x-p.dx,p.z-p.dz)>2.2){p.dx=p.x;p.dz=p.z;G.slime.push({x:+p.x.toFixed(1),z:+p.z.toFixed(1),f:onF(p),r:.32});if(G.slime.length>70)G.slime.shift();HOST.dirty=true}}
   if(c-seenAt>900||seenAt>c){seenAt=c;sight()}
   chatter(G);tickBots(G,dt/1000)}
- if(t-lastBots>110){lastBots=t;const d={};let n=0;if(G.ev?.mob){d.mob=G.ev.mob.map(v=>+v.toFixed(2));n++}for(const p of all())if(p.bot&&(p.alive||ghostly(p)&&!G.meet)){d[p.sid]=[+p.x.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(2),p.mv,0,...(p.alive?glance(G,p):[0,0])];n++}if(n){HOST.net.send({t:'b',d});HOST.toMe({t:'b',d})}}
+ if(t-lastBots>110){lastBots=t;const d={};let n=0;if(G.ev?.mob){d.mob=G.ev.mob.map(v=>+v.toFixed(2));n++}for(const p of all())if(p.bot&&(p.alive||ghostly(p)&&!G.meet)){d[p.sid]=[+p.x.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(2),p.mv,0,...(p.alive?glance(G,p):[0,0])];n++}if(n){HOST.net.send({t:'b',d});HOST.toMe({t:'b',d})}
+  // 서로 직접 이어지지 못한 사람끼리는 움직임도 방장이 전해 준다
+  for(const p of all()){const far=!p.bot&&p.net!==HOST.net.id&&HOST.net.voice?.far(p.net);if(!far?.length)continue;const e={};for(const q of all())if(far.includes(q.net))e[q.sid]=[+q.x.toFixed(2),+q.z.toFixed(2),+q.yaw.toFixed(2),q.mv,0,q.pit||0];deliver(p.net,{t:'b',d:e})}}
  if(HOST.dirty||t-lastSend>2500)send()}
 function sight(){const G=HOST.G,A=alive();for(const a of A){if(!a.bot)continue;{const q=a.track&&G.P[a.track.sid];if(q?.alive&&!q.duct)a.seen[q.look.ci]={r:roomAt(q.x,q.z),t:G.clock,name:q.look.name,x:q.x,z:q.z}}const r=roomAt(a.x,a.z);if(r>=0&&ROOMS[r].x0!=null)a.room=r;if(a.duct)continue;const V=[];for(const b of A)if(a!==b&&!b.duct&&dist(a,b)<11&&see(a.x,a.z,b.x,b.z)){a.seen[b.look.ci]={r:roomAt(b.x,b.z),t:G.clock,name:b.look.name,x:b.x,z:b.z};V.push(b)}botSee.crowd(G,a,V)}}
 
