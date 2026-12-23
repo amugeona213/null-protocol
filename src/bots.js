@@ -42,6 +42,14 @@ export function tickBots(G,dt){for(const b of alive()){if(!b.bot)continue;const 
 // 독가스: 오래 마시기 전에 맑은 곳으로 나간다. 밸브를 잠그러 온 봇은 조금 더 버틴다
 function flee(G,b){const a=b.ai,lim=a.goal?.mend||a.fixing>G.clock?12500:3500;if(b.gas<lim||a.esc>G.clock)return false;a.esc=G.clock+5000;a.busy=0;a.after=null;a.fixing=0;
  const S=[...FLOORS[G.f].rooms,FLOORS[G.f].hall,FLOORS[G.f].hall].map(r=>randomSpot(r)).filter(s=>!cloudAt('gas',s.x,s.z)).sort((x,y)=>Math.hypot(x.x-b.x,x.z-b.z)-Math.hypot(y.x-b.x,y.z-b.z))[0];if(!S)return false;if(Math.random()<.3)say(b,pick(['독가스예요! 나가요!','콜록... 숨을 못 쉬겠어요!','밸브 좀 잠가 주세요!']));go(b,S.x,S.z,null);return true}
+// 고개를 돌려 보는 곳 [위아래, 좌우]: 가까이 있는 사람을 힐끗 보거나 주위를 살핀다. 도플갱어도 똑같이 한다
+const EYE=p=>p.goo?.3:p.dop&&HOST.G.fin?2:1.6;
+export function glance(G,b){const a=b.ai,work=b.mv>2;let z=a.gz;
+ if(!z||z.t<G.clock){const near=Math.random()<(work?.25:G.fin?1:.65)&&alive().filter(p=>p!==b&&!p.duct&&sees(b,p,work?3.5:7)).sort((x,y)=>dist(b,x)-dist(b,y))[0];
+  z=a.gz=near?{sid:near.sid,t:G.clock+1200+Math.random()*2200}:Math.random()<.4&&!work?{y:Math.random()*1.6-.8,p:Math.random()*.3-.12,t:G.clock+600+Math.random()*900}:{y:0,p:work?-.25:0,t:G.clock+900+Math.random()*2200}}
+ if(z.sid==null)return [+z.p.toFixed(2),+z.y.toFixed(2)];
+ const p=G.P[z.sid],d=p?dist(b,p):99;if(!p?.alive||p.duct||d>8)return a.gz=null,[0,0];
+ const y=Math.atan2(-(p.x-b.x),-(p.z-b.z))-b.yaw,o=Math.atan2(Math.sin(y),Math.cos(y));return Math.abs(o)>1.7?[0,0]:[+Math.atan2(EYE(p)-EYE(b),Math.max(d,.6)).toFixed(2),+Math.max(-1.2,Math.min(1.2,o)).toFixed(2)]}
 function walk(G,b,dt){const p=b.ai.path,run=G.fin||b.duct||p.length>7||b.inGas||b.ai.run>G.clock;let step=(b.duct?5.6:G.fin?b.dop?4.5:4:run?3.7:1.9)*dt;
  while(step>0&&p.length){const [x,z]=p[0],d=Math.hypot(x-b.x,z-b.z);if(d<.15){p.shift();continue}const s=Math.min(step,d),ox=b.x,oz=b.z;if(barred(ox,oz,ox+(x-ox)/d*Math.max(s,.2),oz+(z-oz)/d*Math.max(s,.2)))return;b.x+=(x-b.x)/d*s;b.z+=(z-b.z)/d*s;const y=Math.atan2(-(b.x-ox),-(b.z-oz));let df=y-b.yaw;df=Math.atan2(Math.sin(df),Math.cos(df));b.yaw+=df*Math.min(1,dt*9);step-=s;b.mv=run?2:1}}
 function look(G,b){const s=alive().find(p=>p.goo&&!p.duct&&onF(p)===onF(b)&&dist(p,b)<8&&los(b.x,b.z,p.x,p.z));if(s&&!(b.ai.run>G.clock)){b.ai.run=G.clock+9000;say(b,'검은 점액이다! 도망쳐요!');const h=hallC(onF(b));return go(b,h.x+rnd(4)-2,h.z+3,null)}

@@ -1,7 +1,7 @@
 // 방장의 컴퓨터가 돌리는 규칙 엔진. 누가 도플갱어인지는 여기에만 있고, 각자에게 볼 수 있는 것만 보낸다.
 import {BOT_NAMES,SPEED,rnd,pick,shuffle,clamp,josa} from './data.js';
 import {slide,ROOMS,FN,FT,FI,ITEM,PARTS,SABO,SN,CLOUD,inCloud,setShut,hallC,floorAt,roomAt,roomName,los,blockedAt} from './map.js';
-import {tickBots,botHeard,botMeeting,botMeetHeard,botSee,botAfter} from './bots.js';
+import {tickBots,botHeard,botMeeting,botMeetHeard,botSee,botAfter,glance} from './bots.js';
 
 export const HOST={lobby:null,G:null,seq:1,dirty:false,net:null,toMe:null};
 const now=()=>Date.now(),S=sec=>sec*1000;
@@ -215,7 +215,7 @@ function tick(){const t=now(),real=Math.min(t-last,3000);last=t;const G=HOST.G;i
    if(!p.duct&&p.drip>c&&Math.hypot(p.x-p.dx,p.z-p.dz)>2.2){p.dx=p.x;p.dz=p.z;G.slime.push({x:+p.x.toFixed(1),z:+p.z.toFixed(1),f:onF(p),r:.32});if(G.slime.length>70)G.slime.shift();HOST.dirty=true}}
   if(c-seenAt>900||seenAt>c){seenAt=c;sight()}
   tickBots(G,dt/1000)}
- if(t-lastBots>110){lastBots=t;const d={};let n=0;for(const p of alive())if(p.bot){d[p.sid]=[+p.x.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(2),p.mv];n++}if(n){HOST.net.send({t:'b',d});HOST.toMe({t:'b',d})}}
+ if(t-lastBots>110){lastBots=t;const d={};let n=0;for(const p of alive())if(p.bot){d[p.sid]=[+p.x.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(2),p.mv,0,...glance(G,p)];n++}if(n){HOST.net.send({t:'b',d});HOST.toMe({t:'b',d})}}
  if(HOST.dirty||t-lastSend>2500)send()}
 function sight(){const G=HOST.G,A=alive();for(const a of A){if(!a.bot)continue;const r=roomAt(a.x,a.z);if(r>=0&&ROOMS[r].x0!=null)a.room=r;if(a.duct)continue;const V=[];for(const b of A)if(a!==b&&!b.duct&&dist(a,b)<11&&see(a.x,a.z,b.x,b.z)){a.seen[b.look.ci]={r:roomAt(b.x,b.z),t:G.clock,name:b.look.name,x:b.x,z:b.z};V.push(b)}botSee.crowd(G,a,V)}}
 

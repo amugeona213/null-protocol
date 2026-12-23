@@ -55,7 +55,7 @@ function motion(m){const k=m.k==='maul'?'bite':m.k==='grab'?m.how:m.k,n=performa
  if(k==='pounce'&&m.s===mySid)leap={at:n,yaw:m.yaw};if(k==='bite'){if(m.v===mySid)bitten={at:n,by:m.s};if(m.s===mySid)leap={at:n,yaw:m.yaw,bite:1}}}
 const actOf=a=>{if(!a.act)return null;const t=(performance.now()-a.act.at)/1000*(P?.speed||1);if(t>ACT[a.act.k]){a.act=null;return null}return {k:a.act.k,t}};
 function reset(){leap=bitten=null;clearAgents();closePanel();html('#meet','');$('#meet').classList.remove('on');logSeen=alertSeen=meetSeen=0;fSeen=-1;chatLog=[];saved=false;wasLit=true;wasFin=false;wasAlive=true;wasLock=wasDuct=world.duct=false;world.slime.clear();world.sk='';world.bodies.clear();world.bk={};world.eye=false}
-const move=(a,d)=>{if(Math.hypot(d[0]-a.x,d[1]-a.z)>5)a.g.position.set(d[0],0,d[1]);a.x=d[0];a.z=d[1];a.yaw=d[2];a.mv=d[3]|0};
+const move=(a,d)=>{if(Math.hypot(d[0]-a.x,d[1]-a.z)>5)a.g.position.set(d[0],0,d[1]);a.x=d[0];a.z=d[1];a.yaw=d[2];a.mv=d[3]|0;a.pit=Number.isFinite(d[5])?clamp(d[5],-1.35,1.35):0;a.off=Number.isFinite(d[6])?d[6]:null}; // d: x, z, 몸 방향, 움직임, 순간 이동 번호, 위아래 시선, (봇만) 고개를 돌린 각도
 function clearAgents(){for(const a of ag.values())freeAgent(a.g);ag.clear();$('#tags').innerHTML='';for(const k in tags)delete tags[k]}
 // 모습(ci)이 바뀌거나 본모습을 드러내면 3D 모델을 바꾼다
 function ensureAgent(sid,ci,mon,goo){let a=ag.get(sid);const k=mon?'m':goo?'g':ci;if(!a){a={x:H0.x,z:H0.z,yaw:0,mv:false};ag.set(sid,a)}if(a.k!==k){const o=a.g,g=mon?makeMonster():goo?makeSlime():makeAgent(ci);g.rotation.order='YXZ';if(o){g.position.copy(o.position);g.rotation.y=o.rotation.y;freeAgent(o)}else g.position.set(a.x,0,a.z);world.s.add(g);a.g=g;a.k=k}return a}
@@ -77,7 +77,7 @@ function onState(m){
  if(P.result&&!saved){saved=true;closePanel();unlock();const r=P.result.rows.find(r=>r.sid===mySid);PROF.last=10+(r.win?40:0)+Math.min(30,r.fix*4+r.bio*5+r.vote*8+r.kill*5+(r.fate==='탈출'&&!r.dop?15:0));PROF.old=PROF.xp;PROF.xp+=PROF.last;PROF.games++;if(r.win)PROF.wins++;saveProf();screen='result';r.win?sfx.phase():sfx.alarm()}
  render()}
 function onSay(m){
- if(m.sid&&m.sid!==mySid){lastSay=m.sid;bubbles[m.sid]={t:m.text,until:performance.now()+Math.max(4500,m.text.length*170)};sfx.msg()}
+ if(m.sid&&!m.gh)talk={sid:m.sid,until:performance.now()+Math.max(4500,m.text.length*170)};if(m.sid&&m.sid!==mySid){lastSay=m.sid;bubbles[m.sid]={t:m.text,until:performance.now()+Math.max(4500,m.text.length*170)};sfx.msg()}
  chatLog.push({n:m.name+(m.gh?' (유령)':''),c:m.gh?'#7d8a94':COLORS[m.ci%20],x:m.text,at:performance.now()});if(chatLog.length>60)chatLog.shift();drawChat()}
 function feed(t,k='',ms=4500){const f=$('#feed');if([...f.children].some(x=>x.textContent===t))return;const d=document.createElement('div');d.className=k;d.textContent=t;f.append(d);while(f.children.length>3)f.firstChild.remove();setTimeout(()=>d.remove(),ms)}
 function fail(t){err=t;found();try{net?.room?.leave()}catch(e){}net=null;isHost=false;hostNet=null;L=P=ME=S=null;clearInterval(helloIv);clearAgents();closePanel();$('#meet').classList.remove('on');screen='home';unlock();render()}
@@ -368,7 +368,16 @@ function padMap(){const n=performance.now(),key=[me.x,me.z,me.yaw].map(v=>v.toFi
 /* ---------- 매 프레임 ---------- */
 let last=performance.now(),posAt=0,uiAt=0,bob=0,stepAcc=0,camY=1.62,view=0,heartAt=0,creakAt=0;const tags={},v3=new THREE.Vector3();
 let posKey='';
-function sendPos(force){const n=performance.now();if(!net||!P||(!force&&n-posAt<95))return;const d=[+me.x.toFixed(2),+me.z.toFixed(2),+me.yaw.toFixed(2),me.mv|0,me.tpn],k=d.join();if(!force&&k===posKey&&n-posAt<900)return;posAt=n;posKey=k;if(isHost)hostPos(d);net.send({t:'p',d})}
+// 고개는 보는 쪽으로 먼저 돌고, 몸은 고개가 많이 돌아갔거나 시선이 멈췄을 때 따라 돈다. 회의에서는 말하는 사람을 본다
+let talk=null;
+function lookOf(sid,a,T,dt,still,mv,ac){const g=a.g,d=wrap(T.yaw-g.rotation.y);let y=T.yaw+(a.off||0),p=a.pit||0,rate=11,on=!still;
+ a.idle=Math.abs(wrap(T.yaw-(a.y0??T.yaw)))>.02?0:(a.idle||0)+dt;a.y0=T.yaw;
+ if(still||mv||ac||a.off!=null||a.k==='g')a.turn=0;else{if(Math.abs(d)>.9||a.idle>1.2&&Math.abs(d)>.15)a.turn=1;else if(Math.abs(d)<.05)a.turn=0;rate=a.turn?Math.abs(d)>1.2?11:5:0}
+ if(P?.meet&&screen==='game'){const s=talk&&talk.until>performance.now()&&talk.sid!==sid?talk.sid===mySid?world.cam.position:ag.get(talk.sid)?.g.position:null;if(s){y=Math.atan2(-(s.x-g.position.x),-(s.z-g.position.z));p=0;on=true}}
+ g.rotation.y+=d*(1-Math.exp(-dt*rate));
+ const w=1-Math.exp(-dt*(still?4+(g.userData.ph%3):a.off!=null?7:16)),ty=on?clamp(wrap(y-g.rotation.y),-1.2,1.2):0,tp=on?clamp(p,-.8,.65):0;a.hy=(a.hy||0)+(ty-(a.hy||0))*w;a.hp=(a.hp||0)+(tp-(a.hp||0))*w;a.on=(a.on||0)+((on?1:0)-(a.on||0))*w;
+ return a.on>.02?{y:a.hy,p:a.hp}:null}
+function sendPos(force){const n=performance.now();if(!net||!P||(!force&&n-posAt<95))return;const d=[+me.x.toFixed(2),+me.z.toFixed(2),+me.yaw.toFixed(2),me.mv|0,me.tpn,+me.pitch.toFixed(2)],k=d.join();if(!force&&k===posKey&&n-posAt<900)return;posAt=n;posKey=k;if(isHost)hostPos(d);net.send({t:'p',d})}
 // 회의 자리: 양옆 사람까지 모두 한 화면에 들어오도록 맞은편으로 모아 앉힌다
 let seatK=1;const seatFit=()=>{const w=innerWidth,h=innerHeight,m=$('#meet'),t=Math.tan(43*Math.PI/180)*(view===2?w/h:(w-m.offsetWidth)/h)*.88,my=ME.alive&&!ME.goo?ME.tp.yaw:0,c=hallC(P.f);let far=.1;for(const [sid,a] of ag)if(a.v&&!a.s)far=Math.max(far,Math.abs(wrap(Math.atan2(a.x-c.x,a.z-c.z)-my-Math.PI)));let f=2.2;while(f>.5&&5.3*Math.sin(f)/(6.6+5*Math.cos(f))>t)f-=.05;seatK=Math.min(1,f/far)};
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),seatAt=a=>{const c=hallC(P.f),my=ME.alive&&!ME.goo?ME.tp.yaw:0,q=my+Math.PI+wrap(Math.atan2(a.x-c.x,a.z-c.z)-my-Math.PI)*seatK;let r=5;while(r>3&&blockedAt(c.x+Math.sin(q)*r,c.z+Math.cos(q)*r))r-=.2;return {x:c.x+Math.sin(q)*r,z:c.z+Math.cos(q)*r,yaw:q}};
@@ -405,7 +414,7 @@ function loop(t){
   if(!P.fin&&!P.meet&&t>creakAt){if(creakAt)sfx.creak();creakAt=t+9000+Math.random()*16000}
  }else{if(view){view=0;world.holo.visible=true;world.cam.clearViewOffset();world.resize()}world.setFloor(0);world.duct=false;world.eye=false;world.noTorch=false;const a=t/16000,L2=screen==='lobby'||screen==='result';world.pad.visible=false;world.cam.position.set(L2?H0.x+3.2:H0.x+Math.sin(a)*4.6,L2?1.75:1.9,L2?H0.z+5.4:H0.z+Math.cos(a)*4.6);world.cam.lookAt(L2?H0.x+1.4:H0.x-Math.sin(a)*2,1.25,L2?H0.z:H0.z-Math.cos(a)*2)}
  const mf=game?P.meet?P.f:myF():0,mtg=game&&P.meet&&view>0;if(mtg)seatFit();
- for(const [sid,a] of ag){const g=a.g,k=1-Math.exp(-dt*11);g.visible=screen!=='home'&&seeable(sid,a)&&(!game||floorAt(a.x,a.z)===mf);const T=mtg&&a.v?seatAt(a):a,dx=T.x-g.position.x,dz=T.z-g.position.z;g.position.x+=dx*k;g.position.z+=dz*k;g.position.y=game&&a.d?DUCT_EYE-.62:game&&!a.v?.35:0;let dy=T.yaw-g.rotation.y;g.rotation.y+=Math.atan2(Math.sin(dy),Math.cos(dy))*k;const still=!game||!!P.meet;animAgent(g,dt,still?0:a.mv||(Math.hypot(dx,dz)>.35?1:0),g.userData.monster?a.ice:0,still,actOf(a));world.shade(g);
+ for(const [sid,a] of ag){const g=a.g,k=1-Math.exp(-dt*11);g.visible=screen!=='home'&&seeable(sid,a)&&(!game||floorAt(a.x,a.z)===mf);const T=mtg&&a.v?seatAt(a):a,dx=T.x-g.position.x,dz=T.z-g.position.z;g.position.x+=dx*k;g.position.z+=dz*k;g.position.y=game&&a.d?DUCT_EYE-.62:game&&!a.v?.35:0;const still=!game||!!P.meet,mv=still?0:a.mv||(Math.hypot(dx,dz)>.35?1:0),ac=actOf(a),see=lookOf(sid,a,T,dt,still,mv,ac);animAgent(g,dt,mv,g.userData.monster?a.ice:0,still,ac,see,a.turn);world.shade(g);
   if((a.mv===1||a.mv===2)&&game&&!P.meet&&a.v&&!a.d&&g.visible){a.st=(a.st||0)+dt;const r=a.mv>1,D=r?14:7;if(a.st>(r?.42:.58)){a.st=0;const d=Math.hypot(a.x-me.x,a.z-me.z);if(d<D)sfx.step((r?.65:.32)*(1-d/D)*(a.k==='m'?1.8:1))}}}
  const fog=game&&!P.meet&&ME.alive?inFog('steam')?'steam':inFog('gas')?'gas':null:null;if(game)choke(t,dt,fog);
  world.frame(dt,game?(!P.lit||!!P.fin)&&!P.meet:screen==='home',!!P?.fin&&game,flick-t,fog);

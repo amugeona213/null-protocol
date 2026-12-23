@@ -27,7 +27,7 @@ const REAR={T:[.28,0,0],H:[.95,0,0],J:-1.1,A:[-.35,0,-.75],A2:.75,AH:.4,B:[-.35,
 const HIP=[.99,.07],KNEE=[.57,-.1],SOLE=[[0,.02],[0,-.16]];
 let fy;export const setFoot=f=>fy=f; // agents.js의 footY
 // act: {k:'pounce'|'bite', t:지난 초}
-export function animMonster(u,dt,moving,down,act){const J=u.J,t=u.t;u.down+=((down?1:0)-u.down)*Math.min(1,dt*7);const d=u.down,f=1-d;u.x.uIce.value=d;
+export function animMonster(u,dt,moving,down,act,see){const J=u.J,t=u.t;u.down+=((down?1:0)-u.down)*Math.min(1,dt*7);const d=u.down,f=1-d;u.x.uIce.value=d;
  const go=moving&&moving<3||moving===true,w=(u.walk+=((go&&!down?moving===1?.6:1:0)-u.walk)*Math.min(1,dt*6));u.ph+=dt*(2.2+5.4*w)*(w>.02?1:0);const p=u.ph,q=s(p),k=t*(1.5+4*w);if(!down)u.x.uT.value=t;
  // 다리: 넘기는 다리는 무릎을 깊이 접어 끌어당기고, 디딘 다리는 몸무게에 눌린다
  const kn=h=>-(.1+1.15*w*mx(0,s(h+2.05))**1.3+.32*w*mx(0,s(h-1.7))),P={T:[(-.07+s(t*1.3)*.025)*f-.42*w-.42*d,q*.16*w+s(t*.6)*.05*f,s(t*.9)*.03*f],L:[q*.66*w+.1+.08*w-.12*d,0,0],R:[-q*.66*w+.06+.08*w+.1*d,0,0],L2:kn(p)-.2*d,R2:kn(p+Math.PI)-.1*d};
@@ -38,6 +38,7 @@ export function animMonster(u,dt,moving,down,act){const J=u.J,t=u.t;u.down+=((do
  const n=Math.floor(t*.9),e=t*.9-n,tw=rnd(n)>.62&&e<.28?(rnd(n*3+Math.floor(e*36))-.5)*f:0;
  P.H=[.08*f+.42*w+tw*.5-.35*d,s(t*.55)*.42*f*(1-w*.8)-q*.1*w+tw*.7,s(t*1.1)*.14*f*(1-w*.6)+tw*.9];
  P.J=-(.05+(.07+.07*s(t*1.4)+Math.abs(tw)*.7+w*.2*mx(0,s(t*5)))*f+.28*d);P.lean=-.1*w;let up=mx(0,Math.abs(Math.cos(p+.35))-.6)*.16*w,wild=0;
+ if(see){P.H[0]+=(see.p-P.T[0]*.5)*f;P.H[1]=P.H[1]*.35+see.y*.85*f;P.T[1]+=see.y*.15*f}
  const mix=(Q,v)=>{if(v<=0)return;for(const n in Q)if(Array.isArray(Q[n]))for(let i=0;i<3;i++)P[n][i]+=(Q[n][i]-P[n][i])*v;else P[n]+=(Q[n]-P[n])*v};
  if(act&&!down){const c=act.t;
   if(act.k==='pounce'){ // 웅크렸다가 몸을 던지고, 놓치면 네 발로 미끄러진다
