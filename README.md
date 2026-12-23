@@ -76,6 +76,6 @@
 
 - 참가자끼리 직접 연결하는 방식이라, 회사·학교처럼 막아 둔 인터넷이나 일부 휴대폰 데이터에서는 접속이 안 될 수 있습니다. 같은 이유로 참가자의 인터넷 주소(IP)가 서로에게 전달됩니다.
 - 게임 파일은 `index.html` 하나입니다. 고칠 때는 `src/`를 수정하고 `npm install`, `npm run build`로 다시 만듭니다. 예전 규칙은 `classic/src/`에 있고 `node build.mjs classic`으로 `classic.html`을 만듭니다.
-- 3D 모델은 Blender로 만듭니다: `art/researcher.py`(연구원), `art/monster.py`(도플갱어 본모습과 점액), `art/props.py`(시설의 물건들), 공통 도구는 `art/kit.py`. 정밀한 모델의 색·주름·재질을 그림으로 옮겨 가벼운 모양에 입히고, 결과를 `src/assets/`에 둡니다. `pip install bpy==5.2.6 numpy pillow` 뒤 `python art/researcher.py`, `python art/monster.py`, `python art/props.py 2560`, 그리고 `npm run build` 순서로 다시 만듭니다. `ART_PREVIEW=이름,이름 python art/props.py`는 굽지 않고 모양만 그려 봅니다.
+- 3D 모델은 Blender로 만듭니다: `art/researcher.py`(연구원), `art/monster.py`(도플갱어 본모습과 점액), `art/props.py`(시설의 물건들), `art/handheld.py`(손에 든 단말기), 공통 도구는 `art/kit.py`. 정밀한 모델의 색·주름·재질을 그림으로 옮겨 가벼운 모양에 입히고, 결과를 `src/assets/`에 둡니다. `pip install bpy==5.2.6 numpy pillow` 뒤 `python art/researcher.py`, `python art/monster.py`, `python art/props.py 2560`, 그리고 `npm run build` 순서로 다시 만듭니다. `ART_PREVIEW=이름,이름 python art/props.py`는 굽지 않고 모양만 그려 봅니다.
 
 [three.js](https://github.com/mrdoob/three.js)와 [Trystero](https://github.com/dmotz/trystero)를 사용했습니다(둘 다 MIT 라이선스).

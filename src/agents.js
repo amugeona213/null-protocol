@@ -9,7 +9,7 @@ export const tex=c=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBC
 /* ---------- 연구원: 낡은 방호복, 방독면, 산소통 (모양은 researcher.js) ----------
    방호복 색과 얼굴 유리의 표식으로 누구인지 알아본다. */
 const VIS={},PATCH={},TINT={};
-const tintOf=ci=>{if(TINT[ci])return TINT[ci];const col=C(COLORS[ci]),h={};col.getHSL(h);const g=h.l*.55+.05;return TINT[ci]=col.lerp(new THREE.Color(g,g,g),.38).lerp(C('#1c2022'),.3)};
+export const tintOf=ci=>{if(TINT[ci])return TINT[ci];const col=C(COLORS[ci]),h={};col.getHSL(h);const g=h.l*.55+.05;return TINT[ci]=col.lerp(new THREE.Color(g,g,g),.38).lerp(C('#1c2022'),.3)};
 // 얼굴 유리 안쪽에 비치는 표식
 function visTex(ci){if(VIS[ci])return VIS[ci];const [c,x]=canvas(256,176),col=C(COLORS[ci]).lerp(C('#ffffff'),.45).getStyle();x.fillStyle='#000';x.fillRect(0,0,256,176);x.shadowColor=col;x.shadowBlur=10;x.fillStyle=col;x.font='bold 112px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(GLYPHS[ci%10],128,100);return VIS[ci]=tex(c)}
 function patchTex(ci){if(PATCH[ci])return PATCH[ci];const [c,x]=canvas(96,96);x.fillStyle='#14181a';x.fillRect(0,0,96,96);x.strokeStyle=COLORS[ci];x.lineWidth=5;x.strokeRect(5,5,86,86);x.fillStyle=C(COLORS[ci]).lerp(C('#fff'),.35).getStyle();x.font='56px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(GLYPHS[ci%10],48,51);return PATCH[ci]=tex(c)}

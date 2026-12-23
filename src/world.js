@@ -6,6 +6,7 @@ import {makeDust,makeCloud,makeSparks,stepSparks,TINT} from './air.js';
 import {pickDetail} from './skin.js';
 import {placeProps,Piles,single,uGlow} from './props.js';
 import {C,baked,floorMat,lightAt,lampDir,uBake} from './light.js';
+import {makeHandheld} from './handheld.js';
 import {animBody,canvas,tex,makeAgent,makeMonster,makeSlime,makeBody,slimeMesh,animAgent,freeAgent} from './agents.js';
 import {wallTex,floorTile,ceilTex,grungeTex,ductTex,overlay,lightMap,signTex,atlas,DECAL,handTex,tankTex,glow,lookOf} from './textures.js';
 export {makeAgent,makeMonster,makeSlime,makeBody,animBody,animAgent,freeAgent};
@@ -13,7 +14,6 @@ const H=3.2,DH=2.45,D0=H+.06,D1=H+1.16,DW=.62; // 통로 바닥·천장 높이�
 export const DUCT_EYE=D0+.62;
 const cell=(x,y)=>x<0||y<0||x>=GW||y>=GH?-1:grid[y*GW+x];
 const lam=(c,o)=>new THREE.MeshLambertMaterial({color:c,...o});
-const FIST=new THREE.SphereGeometry(.085,10,8);
 let hs=7;const hr=()=>(hs=(hs*16807)%2147483647)/2147483647; // 꾸미기용 난수 (층마다 늘 같은 모양)
 
 /* ---------- 면을 모아 한 덩어리로 ---------- */
@@ -97,8 +97,7 @@ export class World{
   h.add(new THREE.Mesh(new THREE.IcosahedronGeometry(.46,1),hm));for(const [r,a] of [[.78,.4],[.98,-.5]]){const t=new THREE.Mesh(new THREE.TorusGeometry(r,.008,4,48),hm);t.rotation.x=Math.PI/2+a;h.add(t)}}
  init(){const s=this.s;this.cl={};this.bo=0;this.hz=0;this.hc=[0,0,0];s.add(this.sparks=makeSparks());
   s.add(this.dust=makeDust());
-  // 손에 든 기록판
-  const pad=this.pad=new THREE.Group();const m1=lam('#1a1e20'),[pc,pg]=canvas(200,250);this.padCtx=pg;this.padTex=tex(pc);const m2=new THREE.MeshBasicMaterial({map:this.padTex,color:'#b9b9b9'});pad.add(new THREE.Mesh(new THREE.BoxGeometry(.2,.27,.02),m1));const sc=new THREE.Mesh(new THREE.PlaneGeometry(.17,.21),m2);sc.position.set(0,.01,.012);pad.add(sc);const gl=lam('#101415');for(const [x,y,z,a] of [[.07,-.13,.02,.8],[-.075,-.1,.03,.35],[-.085,-.07,.03,.32],[-.08,-.04,.028,.3]]){const h=new THREE.Mesh(FIST,gl);h.position.set(x,y,z);h.scale.setScalar(a);pad.add(h)}pad.position.set(.34,-.29,-.52);pad.scale.setScalar(.8);pad.rotation.set(-.55,-.35,.05);this.cam.add(pad)}
+  this.cam.add(this.pad=makeHandheld());this.pad.visible=false;this.hand={position:this.cam.position,userData:this.pad.userData}}
  // 복도 천장의 배관·전선 받침, 방의 들보
  pipes(P,f,holes){const [ox,oy]=org(f),F=FLOORS[f],c1=C('#6b3f2a'),c2=C('#3f4f4d'),c3=C('#2a2f31'),me=C('#565e61');
   for(const y of F.hc){const x0=(ox+4)*CW+.1,x1=(ox+F.w-4)*CW-.1,z=(oy+y)*CW;P.pipe('x',x0,x1,z+.24,H-.26,.09,c1);P.pipe('x',x0,x1,z+.48,H-.2,.055,c2);P.pipe('x',x0,x1,z+3.78,H-.24,.07,me);P.box(x0,H-.34,z+3.32,x1,H-.31,z+3.62,c3,true,true);for(let i=0;i<4;i++)P.box(x0,H-.31,z+3.35+i*.065,x1,H-.27+(i%2)*.015,z+3.39+i*.065,C(['#111415','#5b2a22','#151a1c','#2f3b44'][i]));

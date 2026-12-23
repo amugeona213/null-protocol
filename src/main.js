@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import {$,$$,Q,DEV,esc,fmt,rid,clamp,josa,rnd,RANKS,rankOf,COLORS,GLYPHS,QUICK,INTRO,LOGS} from './data.js';
-import {CW,FN,FS,FT,ROOMS,FI,ITEM,PARTS,SABO,SN,inCloud,setShut,FLOORS,DUCT,grid,GW,org,hallC,floorAt,roomName,los,slide,slideDuct,blockedAt,near} from './map.js';
+import {CW,FN,FS,FT,ROOMS,FI,ITEM,PARTS,SABO,SN,inCloud,cloudR,setShut,FLOORS,DUCT,grid,GW,org,hallC,floorAt,roomName,los,slide,slideDuct,blockedAt,near} from './map.js';
 import {World,makeAgent,makeMonster,makeSlime,makeBody,animBody,animAgent,freeAgent,DUCT_EYE} from './world.js';
 import {Net} from './net.js';
 import {HOST,initLobby,addBot,removePlayer,setMode,setLv,onPeerMsg,onPeerLeave,hostPos,startGame,backToLobby,CHOKE,LOCK,LEAP,leapAt,act as hostAct} from './host.js';
 import {initAudio,sfx,setVol,getVol} from './audio.js';
 import {GAMES} from './games.js';
+import {drawScreen,fitScreen,moveHandheld,dressHandheld} from './handheld.js';
 
 /* ---------- 상태 ---------- */
 let touch=matchMedia('(pointer:coarse)').matches||!!Q.get('touch');
@@ -303,8 +304,8 @@ function doPower(type){if(!inGame()||ME.duct||!ME.alive||P.meet||panel||ME.goo&&
 
 /* ---------- 지도 그리기 ---------- */
 const bases={},MK=30; // 지도 그림: 1칸 30점
-function baseMap(f){if(bases[f])return bases[f];const s=MK,F=FLOORS[f],b=bases[f]=document.createElement('canvas'),[ox,oy]=org(f);b.width=F.w*s;b.height=F.h*s;const g=b.getContext('2d');g.fillStyle='#0b0f10';g.fillRect(0,0,b.width,b.height);for(let y=0;y<F.h;y++)for(let x=0;x<F.w;x++){const r=grid[(y+oy)*GW+x+ox];if(r<0)continue;g.fillStyle=ROOMS[r].x0==null?'#30393b':'#59625f';g.fillRect(x*s,y*s,s+.5,s+.5)}
- ROOMS.forEach(r=>{if(r.x0==null||r.f!==f)return;const x=(r.x0-ox)*s,y=(r.y0-oy)*s,w=(r.x1-r.x0+1)*s,h=(r.y1-r.y0+1)*s;g.fillStyle=r.col;g.fillRect(x,y,w,9);g.fillStyle='#e3e6dd';let z=w<140?25:31;const ft=()=>g.font=`700 ${z}px "IBM Plex Sans KR","Malgun Gothic",sans-serif`;ft();while(g.measureText(r.n).width>w-8&&z>14){z--;ft()}g.textAlign='center';g.fillText(r.n,x+w/2,y+h/2+12)});
+function baseMap(f,bare){const id=bare?'b'+f:f;if(bases[id])return bases[id];const s=MK,F=FLOORS[f],b=bases[id]=document.createElement('canvas'),[ox,oy]=org(f);b.width=F.w*s;b.height=F.h*s;const g=b.getContext('2d');if(!bare){g.fillStyle='#0b0f10';g.fillRect(0,0,b.width,b.height)}for(let y=0;y<F.h;y++)for(let x=0;x<F.w;x++){const r=grid[(y+oy)*GW+x+ox];if(r<0)continue;g.fillStyle=ROOMS[r].x0==null?'#30393b':'#59625f';g.fillRect(x*s,y*s,s+.5,s+.5)}
+ ROOMS.forEach(r=>{if(r.x0==null||r.f!==f)return;const x=(r.x0-ox)*s,y=(r.y0-oy)*s,w=(r.x1-r.x0+1)*s,h=(r.y1-r.y0+1)*s;g.fillStyle=r.col;g.fillRect(x,y,w,9);if(bare){g.strokeStyle='#a9b8b0';g.lineWidth=3;g.strokeRect(x+1.5,y+1.5,w-3,h-3);return}g.fillStyle='#e3e6dd';let z=w<140?25:31;const ft=()=>g.font=`700 ${z}px "IBM Plex Sans KR","Malgun Gothic",sans-serif`;ft();while(g.measureText(r.n).width>w-8&&z>14){z--;ft()}g.textAlign='center';g.fillText(r.n,x+w/2,y+h/2+12)});
  for(const i of FI[f])if(i.type==='stair'){const [a,c]=i.shaft;g.fillStyle='#a5532a';g.fillRect((a-ox)*s,(c-oy)*s,60,60);g.fillStyle='#fff';g.font='700 22px "IBM Plex Sans KR","Malgun Gothic",sans-serif';g.textAlign='center';g.fillText(i.up?'위로':'아래',(a-ox)*s+30,(c-oy)*s+38)}return b}
 // 도플갱어에게만 보이는 환풍구 통로
 const ducts={};function ductMap(f){if(ducts[f])return ducts[f];const s=MK,F=FLOORS[f],[ox,oy]=org(f),b=ducts[f]=document.createElement('canvas');b.width=F.w*s;b.height=F.h*s;const g=b.getContext('2d');g.strokeStyle='rgba(230,150,60,.8)';g.lineWidth=7;g.lineCap='round';g.beginPath();for(let y=0;y<F.h;y++)for(let x=0;x<F.w;x++){const m=DUCT[(y+oy)*GW+x+ox],X=(x+.5)*s,Y=(y+.5)*s;if(m&2){g.moveTo(X,Y);g.lineTo(X,Y+s)}if(m&8){g.moveTo(X,Y);g.lineTo(X+s,Y)}}g.stroke();for(const i of FI[f])if(i.type==='vent'){const X=(i.cx-ox+.5)*s,Y=(i.cy-oy+.5)*s;g.fillStyle='#0b0f10';g.fillRect(X-13,Y-13,26,26);g.fillStyle='#ffb04a';g.fillRect(X-10,Y-10,20,20);g.fillStyle='#0b0f10';for(const d of [-6,-1,4])g.fillRect(X-10,Y+d,20,2.5)}return b}
@@ -316,9 +317,18 @@ function drawMap(c,cctv){const f=cctv?P.f:myF(),[a,b]=org(f),k=MK/CW,ox=a*CW,oz=
   for(const p of P.players){const q=p.sid===mySid?me:ag.get(p.sid);if(!q||!p.v||p.s||p.d||!p.on||floorAt(q.x,q.z)!==f)continue;c.fillStyle='#d0402f';c.beginPath();c.arc((q.x-ox)*k,(q.z-oz)*k,10,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=3;c.stroke()}return}
  if(ME.dop&&!P.fin)c.drawImage(ductMap(f),0,0);dots(c,f,k,ox,oz);if(todo?.i&&todo.i.f===f){c.strokeStyle='#e8b860';c.lineWidth=5;c.beginPath();c.arc((todo.i.x-ox)*k,(todo.i.z-oz)*k,20+Math.sin(performance.now()/200)*3,0,7);c.stroke()}
  c.save();c.translate((me.x-ox)*k,(me.z-oz)*k);c.rotate(-me.yaw);c.fillStyle='#d0402f';c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(0,-20);c.lineTo(13,13);c.lineTo(0,6);c.lineTo(-13,13);c.closePath();c.fill();c.stroke();c.restore()}
-function padMap(){const g=world.padCtx,f=myF(),[a,b]=org(f),k=MK/CW,z=.62;if(noCom()){noise(g,200,250,26);world.padTex.needsUpdate=true;return}g.setTransform(1,0,0,1,0,0);g.fillStyle='#0b0f10';g.fillRect(0,0,200,250);g.translate(100,150);g.rotate(me.yaw);g.scale(z,z);g.drawImage(baseMap(f),(a*CW-me.x)*k,(b*CW-me.z)*k);if(ME.dop&&!P.fin)g.drawImage(ductMap(f),(a*CW-me.x)*k,(b*CW-me.z)*k);dots(g,f,k,me.x,me.z);
- if(todo?.i&&todo.i.f===f){g.strokeStyle='#e8b860';g.lineWidth=7;g.beginPath();g.arc((todo.i.x-me.x)*k,(todo.i.z-me.z)*k,17,0,7);g.stroke()}
- g.setTransform(1,0,0,1,100,150);g.fillStyle='#d0402f';g.strokeStyle='#fff';g.lineWidth=2.5;g.beginPath();g.moveTo(0,-13);g.lineTo(9,9);g.lineTo(-9,9);g.closePath();g.fill();g.stroke();world.padTex.needsUpdate=true}
+// 손에 든 단말기의 화면
+let padAt=0,padKey='';
+const padMode=()=>P.fin||SABO.some(k=>k!=='lock'&&k!=='pow'&&down(k))||P.lock>clock()||inFog('gas')?'bad':P.lit?'ok':'dark';
+function padMap(){const n=performance.now(),key=[me.x,me.z,me.yaw].map(v=>v.toFixed(2)).join();if(n-padAt<(key===padKey?200:66))return;padAt=n;padKey=key;
+ const u=world.pad.userData;fitScreen(u,innerHeight*world.ratio);const f=myF(),[a,b]=org(f),k=MK/CW,c=clock(),D=Object.values(P.devs),i=todo?.i&&todo.i.f===f?todo.i:null,w=SABO.map(q=>[q,down(q)]).filter(x=>x[1]).map(([q,id])=>q==='lock'?`방화문 닫힘 ${Math.max(0,Math.ceil((P.lock-c)/1000))}초`:q==='gas'?`독가스: ${ROOMS[ITEM[id].room].n}`:WARN[q]);
+ const where=i&&(i.type==='stair'?'계단':i.type==='exit'?'출구':ROOMS[i.room].n),left=P.fin?Math.max(0,Math.ceil(((P.fin.open>c?P.fin.open:P.fin.until)-c)/1000)):0;
+ drawScreen(u.ctx,{mode:padMode(),floor:P.fin?'탈출':FS[f],name:P.fin?(P.fin.open>c?`출구 열림 ${left}초`:`닫힘까지 ${left}초`):FT[f],com:!noCom(),blink:n%800<480,yaw:me.yaw,zoom:.95,reach:P.lit||P.fin?150:62,gx:(me.x-a*CW)*k,gz:(me.z-b*CW)*k,
+  alert:inFog('gas')?'독가스! 밖으로 나가세요':w.length?w[Math.floor(n/1800)%w.length]:'',goal:i?{t:where,d:Math.round(Math.hypot(i.x-me.x,i.z-me.z))+'m',x:(i.x-me.x)*k,y:(i.z-me.z)*k}:{t:P.fin?'살아서 버티세요':ME.dop?'정체를 들키지 마세요':'주변을 살피세요'},
+  sub:P.fin?[['탈출',`${P.fin.esc}/${P.fin.need}명`,'#ffc65a']]:[['전원',P.lit?'켜짐':'꺼짐',P.lit?'#7fe3a0':'#ff7a5a'],['장치',`${D.filter(Boolean).length}/${D.length}`,'#ffc65a'],['인증',`${P.bio.done}/${P.bio.need}`,'#7fc4f5']],
+  labels:ROOMS.filter(r=>r.x0!=null&&r.f===f).map(r=>[r.n,((r.x0+r.x1+1)/2*CW-me.x)*k,((r.y0+r.y1+1)/2*CW-me.z)*k]),
+  map:g=>{g.drawImage(baseMap(f,1),(a*CW-me.x)*k,(b*CW-me.z)*k);if(ME.dop&&!P.fin)g.drawImage(ductMap(f),(a*CW-me.x)*k,(b*CW-me.z)*k);
+   const q=ITEM[down('gas')];if(q){g.fillStyle='rgba(170,215,50,.3)';g.beginPath();g.arc((q.x-me.x)*k,(q.z-me.z)*k,cloudR('gas',c-P.sab[q.id])*k,0,7);g.fill()}dots(g,f,k,me.x,me.z)}});u.map.needsUpdate=true}
 
 /* ---------- 매 프레임 ---------- */
 let last=performance.now(),posAt=0,uiAt=0,bob=0,stepAcc=0,camY=1.62,view=0,heartAt=0,creakAt=0;const tags={},v3=new THREE.Vector3();
@@ -352,7 +362,7 @@ function loop(t){
    if(bitten){const e=(n-bitten.at)*k/1000,q=ag.get(bitten.by);if(e*1000>LEAP.bite||!q)bitten=null;else{const w=clamp(e/.28,0,1),G=q.g.position,dx=me.x-G.x,dz=me.z-G.z,yw=Math.atan2(dx,dz),sh=Math.sin(e*37)*.045+Math.sin(e*23)*.03;C.position.set(me.x+dx*.35*w,1.62-(1.62-.3)*w*w,me.z+dz*.35*w);C.rotation.set((e<1.6?.62:.8)*w+sh,yw+sh*.8,.16*w+sh)}}
    $('#fx').classList.toggle('blood',!!bitten);document.body.classList.toggle('bitten',!!bitten);const mb=world.bk[mySid];if(mb)mb.visible=!bitten}
   const own=leap&&ME.alive&&!P.meet&&P.fin;if(own){if(!selfM){selfM=makeMonster();selfM.rotation.order='YXZ';world.s.add(selfM);selfM.userData.J.H.scale.setScalar(.001)}const e=(performance.now()-leap.at)*(P.speed||1)/1000,B=leap.bite?-.12:-.3;selfM.position.set(me.x-Math.sin(leap.yaw)*B,leap.bite?-.1:0,me.z-Math.cos(leap.yaw)*B);selfM.rotation.y=leap.yaw;world.shade(selfM);animAgent(selfM,dt,0,0,false,{k:leap.bite?'bite':'pounce',t:e})}else if(selfM){freeAgent(selfM);selfM=null}
-  world.pad.visible=!P.meet&&!gh&&!ME.duct&&!touch&&!(P.fin&&ME.dop)&&!ME.goo;world.pad.position.y=-.29+Math.sin(bob*1.8)*.008-(panel?.2:0);world.pad.position.x=innerWidth<innerHeight?.17:.34;
+  world.pad.visible=!P.meet&&!gh&&!ME.duct&&!touch&&!(P.fin&&ME.dop)&&!ME.goo;if(world.pad.visible){dressHandheld(world.pad,ME.ci);world.shade(world.hand);moveHandheld(world.pad,{dt,yaw:me.yaw,pitch:me.pitch,bob,low:!!panel,narrow:innerWidth<innerHeight,mode:padMode(),com:!noCom()});padMap()}
   // 마지막 추격에서는 도플갱어가 가까울수록 심장이 빨리 뛴다
   if(P.fin&&!ME.dop&&!gh){let d=99;for(const p of P.players)if(p.m){const a=ag.get(p.sid);if(a)d=Math.min(d,Math.hypot(a.x-me.x,a.z-me.z))}if(d<26&&t>heartAt){heartAt=t+clamp(d*45,330,1100);sfx.heart(clamp(1.3-d/26,.2,1))}}
   if(!P.fin&&!P.meet&&t>creakAt){if(creakAt)sfx.creak();creakAt=t+9000+Math.random()*16000}
@@ -367,7 +377,7 @@ function loop(t){
   aim=findAim();const x=aimText(aim);html('#prompt',touch?'':x?x.map(y=>`<div>${y}</div>`).join(''):locked()||panel||chatting?'':'<div><em>화면을 누르면 마우스로 둘러볼 수 있습니다</em></div>');$('#cross').style.opacity=panel?0:aim?1:.55;
   if(touch){const b=$('#ab');if(b){const y=x?.[0].replace(/<[^>]+>/g,'')||'가까이 가세요';if(b.textContent!==y)b.textContent=y;b.disabled=!x||x[0].includes('<em>')}}
   if(panel&&(panel.k==='map'||panel.k==='cctv')){const c=$('#panel canvas');if(c)drawMap(c.getContext('2d'),panel.k==='cctv')}
-  if(t-uiAt>200){uiAt=t;padMap();world.setState(P,clock());hud();if(panel&&!['game','role','fake'].includes(panel.k))drawPanel();drawChat();voiceMix();for(const e of $$('[data-exp]')){const r=+e.dataset.exp-clock();const w=e.dataset.f?fmt(r):e.textContent.replace(/\d+/,Math.max(0,Math.ceil(r/1000)));if(e.textContent!==w)e.textContent=w}const m=$('[data-meet]');if(m&&P.meet)m.textContent=fmt(P.meet.end-performance.now())}}
+  if(t-uiAt>200){uiAt=t;world.setState(P,clock());hud();if(panel&&!['game','role','fake'].includes(panel.k))drawPanel();drawChat();voiceMix();for(const e of $$('[data-exp]')){const r=+e.dataset.exp-clock();const w=e.dataset.f?fmt(r):e.textContent.replace(/\d+/,Math.max(0,Math.ceil(r/1000)));if(e.textContent!==w)e.textContent=w}const m=$('[data-meet]');if(m&&P.meet)m.textContent=fmt(P.meet.end-performance.now())}}
  marker()}
 // 독가스를 마신 시간: 방장이 보낸 값에서 이어서 센다
 let choked=0,leakAt=0;
