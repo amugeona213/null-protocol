@@ -14,7 +14,7 @@ let touch=matchMedia('(pointer:coarse)').matches||!!Q.get('touch');
 let net,isHost=false,hostNet=null,L=null,S=null,P=null,ME=null,mySid=null,recvAt=0,world,screen='home',err='',panel=null,saved=false;
 const H0=hallC(0),me={x:H0.x,z:H0.z+5,yaw:0,pitch:-.03,mv:false,tpn:-1};
 const ag=new Map(); // sid -> 다른 사람의 3D 모습
-let lastSay=null,bubbles={},chatLog=[],alertSeen=0,logSeen=0,meetSeen=0,fSeen=-1,wasLit=true,wasFin=false,wasAlive=true,wasDuct=false,wasLock=false,flick=0;
+let think=null,lastSay=null,bubbles={},chatLog=[],alertSeen=0,logSeen=0,meetSeen=0,fSeen=-1,wasLit=true,wasFin=false,wasAlive=true,wasDuct=false,wasLock=false,flick=0;
 const PROF=Object.assign({name:'',xp:0,games:0,wins:0},(()=>{try{return JSON.parse(localStorage.getItem('np_profile')||'{}')}catch(e){return {}}})());
 const saveProf=()=>{try{localStorage.setItem('np_profile',JSON.stringify(PROF))}catch(e){}};
 let sens=+(localStorage.getItem('np_sens')||1),big=+(localStorage.getItem('np_big')||1),padOn=localStorage.getItem('np_pad')==='1';
@@ -48,6 +48,7 @@ function onMsg(m,from){
  else if(m.t==='reject'){if((L||P)&&from!==hostNet)return;fail(m.reason)}
  else if(m.t==='state')onState(m);
  else if(m.t==='say')onSay(m);
+ else if(m.t==='typing'){think={n:m.name,until:performance.now()+3200};if(!P?.meet)bubbles[m.sid]={t:'· · ·',until:think.until};drawChat()}
  else if(m.t==='fx'){if(m.s)motion(m);const d=Math.hypot(m.x-me.x,m.z-me.z),v=clamp(1-d/(m.k==='kill'||m.k==='eat'?15:m.k==='pounce'||m.k==='maul'?26:18),0,1);if(m.k==='knock'&&v>0)flick=performance.now()+900;if(v>0)sfx[m.k==='pounce'?'lunge':m.k]?.(v)}}
 // 한 번 하고 끝나는 동작: 덮치기, 물어뜯기, 기침, 죽이기
 const ACT={pounce:1.7,bite:2.5,cough:1.2,kill:.8,eat:1.7};let leap=null,bitten=null,selfM=null;
@@ -77,6 +78,7 @@ function onState(m){
  if(P.result&&!saved){saved=true;closePanel();unlock();const r=P.result.rows.find(r=>r.sid===mySid);PROF.last=10+(r.win?40:0)+Math.min(30,r.fix*4+r.bio*5+r.vote*8+r.kill*5+(r.fate==='탈출'&&!r.dop?15:0));PROF.old=PROF.xp;PROF.xp+=PROF.last;PROF.games++;if(r.win)PROF.wins++;saveProf();screen='result';r.win?sfx.phase():sfx.alarm()}
  render()}
 function onSay(m){
+ if(think?.n===m.name)think=null;
  if(m.sid&&!m.gh)talk={sid:m.sid,until:performance.now()+Math.max(4500,m.text.length*170)};if(m.sid&&m.sid!==mySid){lastSay=m.sid;bubbles[m.sid]={t:m.text,until:performance.now()+Math.max(4500,m.text.length*170)};sfx.msg()}
  chatLog.push({n:m.name+(m.gh?' (유령)':''),c:m.gh?'#7d8a94':COLORS[m.ci%20],x:m.text,at:performance.now()});if(chatLog.length>60)chatLog.shift();drawChat()}
 function feed(t,k='',ms=4500){const f=$('#feed');if([...f.children].some(x=>x.textContent===t))return;const d=document.createElement('div');d.className=k;d.textContent=t;f.append(d);while(f.children.length>3)f.firstChild.remove();setTimeout(()=>d.remove(),ms)}
@@ -172,7 +174,7 @@ function hud(){
  if(touch)html('#tb',`<div class="pws">${pw}</div><div class="ar"><button data-a="run" class="rn ${runOn?'on':''}" aria-pressed="${runOn}">${ic('run')}뛰기</button><button class="act" data-a="act" id="ab">가까이 가세요</button></div>${tk('pad','단말기',padOn&&canPad(),!canPad())}${tk('note','수첩')}${tk('map','지도')}${tk('talk','말하기')}${tk('mic',micOn?'켜짐':'음성',micOn)}`);
  const d=$('#down'),gone=!ME.alive&&performance.now()-deadAt<6500&&performance.now()>=deadAt&&!P.meet,ice=ME.alive&&ME.stun>c&&P.fin&&(ME.ice||c<P.fin.until-85000);d.className=gone||ice?(ME.esc||ice?'on q':'on'):'';html(d,gone?(ME.esc?'<div><h2>탈출했습니다</h2><p>바깥 공기가 느껴집니다.</p></div>':`<div><h2>${ME.fate==='격리됨'?'투표로 격리되었습니다':ME.fate==='잡아먹힘'?'도플갱어에게 잡아먹혔습니다':ME.fate==='독가스'?'독가스에 쓰러졌습니다':ME.fate==='삼켜짐'?'도플갱어에게 삼켜졌습니다':ME.fate==='떠남'?'시설을 떠났습니다':'살해당했습니다'}</h2><p>이제 유령이 되어 끝까지 지켜볼 수 있습니다.</p></div>`):ice?`<div><h2>${!ME.ice?'본모습을 드러내는 중':'얼어붙었습니다'}</h2></div>`:'')}
 function drawChat(){
- if(P?.meet){const m=$('#ml');html(m,chatLog.map(l=>`<div><b style="color:${['#2d4f8f','#30343a','#5e6b2d','#7a5539','#a3324f','#1f7a6b'].includes(l.c)?({'#2d4f8f':'#7f9fdc','#30343a':'#a9b0b8','#5e6b2d':'#a5b566','#7a5539':'#c79a76','#a3324f':'#dd7390','#1f7a6b':'#5fc0ae'})[l.c]:l.c}">${esc(l.n)}</b>${esc(l.x)}</div>`).join('')||'<p class="mut">먼저 말을 꺼내 보세요. 누가 어디에 있었는지부터 맞춰 보면 좋아요.</p>');m.scrollTop=1e6}
+ if(P?.meet){const m=$('#ml');html(m,(chatLog.map(l=>`<div><b style="color:${['#2d4f8f','#30343a','#5e6b2d','#7a5539','#a3324f','#1f7a6b'].includes(l.c)?({'#2d4f8f':'#7f9fdc','#30343a':'#a9b0b8','#5e6b2d':'#a5b566','#7a5539':'#c79a76','#a3324f':'#dd7390','#1f7a6b':'#5fc0ae'})[l.c]:l.c}">${esc(l.n)}</b>${esc(l.x)}</div>`).join('')||'<p class="mut">먼저 말을 꺼내 보세요. 누가 어디에 있었는지부터 맞춰 보면 좋아요. 이름을 부르며 물어보면 그 사람이 대답합니다.</p>')+(think&&think.until>performance.now()?`<div class="mut">${josa(esc(think.n),'이/가')} 생각하는 중...</div>`:''));m.scrollTop=1e6}
  const now=performance.now();html('#log',chatLog.filter(l=>now-l.at<14000||chatting).slice(-6).map(l=>`<div><b>${esc(l.n)}</b>${esc(l.x)}</div>`).join(''))}
 
 
@@ -180,7 +182,7 @@ function drawChat(){
 let myVote=null,readyId=0;
 function meetUI(){
  const m=P.meet,el=$('#meet');el.classList.toggle('on',!!m);el.dataset.stage=m?.stage||'';$('#hud').hidden=!!m;if(!m){myVote=null;el._k=null;return}
- if(!el._k){el._k=1;el.innerHTML='<div id="mh"></div><div id="ml"></div><div id="mv"></div><form id="mf"><input id="mi" maxlength="120" autocomplete="off" placeholder="모두에게 말하기"><button class="b">보내기</button></form>';drawChat()}
+ if(!el._k){el._k=1;el.innerHTML='<div id="mh"></div><div id="ml"></div><div id="mv"></div><form id="mf"><input id="mi" maxlength="120" autocomplete="off" placeholder="모두에게 말하기 (예: 누구 봤어요?)"><button class="b">보내기</button></form>';drawChat()}
  const why=m.type==='body'?`${josa(esc(m.by),'이/가')} ${m.room}에서 ${esc(m.victim)}의 시체를 발견했습니다.`:`${josa(esc(m.by),'이/가')} 비상 회의를 열었습니다.`;
  if(m.stage==='result'){const r=m.res;
   html('#mh','<h2>투표 결과</h2>');html('#mv',`<div class="stamp ${r.out&&r.dop&&!r.goo?'ok':''}">${r.goo?`${esc(r.name)}, 껍데기만 남았다<br>본체는 달아났다!`:r.out?`${esc(r.name)} 격리<br>${r.dop?'도플갱어였다!':'사람이었다'}`:'아무도 격리하지 않음'}</div><p class="mut" style="padding-bottom:10px">${Object.entries(r.cnt).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`${s==='skip'?'건너뛰기':esc(pl(s)?.name)} ${n}표`).join(', ')||'투표한 사람이 없습니다'}.${r.goo?' 도플갱어가 검은 점액이 되어 환풍구로 달아났습니다. 사람을 삼키기 전에는 사람 모습으로 돌아오지 못합니다.':''}${r.out&&r.dop&&!r.goo&&r.left?` 아직 도플갱어가 ${r.left}명 남았습니다.`:''}${r.out&&!r.dop?' 도플갱어는 아직 우리 사이에 있습니다.':''}</p>`);return}
@@ -205,7 +207,7 @@ function playGame(g,item,fin){open('game',{g,item,fin})}
 function setBody(h){const p=$('#panel'),o=p.querySelector('.bd'),t=o?.scrollTop||0;html(p,h);const n=p.querySelector('.bd');if(n&&t)n.scrollTop=t}
 const HOW={base:()=>`<p>${INTRO.slice(0,3).join(' ')}</p><ol><li><b>한 층씩 고치며 올라가세요.</b> 차단기를 올려 전원을 켜고, 부품을 찾아 고장 난 장치를 고치고, 중앙 홀에서 생체 인증을 하면 위층 계단이 열립니다.</li><li><b>우리 중 누군가는 도플갱어입니다.</b> 혼자 있는 사람을 죽여 시체를 남기거나, 통째로 삼켜 그 모습을 빼앗습니다. 삼킨 자리에는 검은 점액이 남습니다.</li><li><b>믿었던 사람도 다시 의심하세요.</b> 도플갱어가 모습을 바꾸면 쓰던 모습은 사라지고, 변신을 풀면 다시 나타납니다. 누가 사라졌는지, 언제 당했는지는 아무도 알려 주지 않습니다. 회의에 모인 얼굴을 보고 직접 추리하세요. 천장에서 소리가 나면 누군가 환풍구를 지나가는 중입니다.</li><li><b>도플갱어는 생체 인증을 통과하지 못합니다.</b> 하지만 사람도 가끔 인식 오류가 나고, 인증한 사람은 한 층을 쉬어야 합니다.</li><li><b>시체를 보면 신고하세요.</b> 모두 모여 이야기하고, 투표로 한 명을 격리합니다. 격리된 사람은 돌아오지 못합니다. 하지만 <b>변신한 도플갱어를 뽑으면 껍데기만 남고</b>, 본체는 검은 점액이 되어 달아납니다. 다른 사람을 삼키기 전까지는 사람인 척할 수 없으니 뭉쳐 다니세요.</li><li><b>1층 출구가 열리면 도플갱어가 본모습을 드러냅니다.</b> 정해진 수만큼 탈출하면 연구원이 이기고, 막아 내면 도플갱어가 혼자 빠져나갑니다. 본모습은 <b>웅크렸다가 앞으로 몸을 던져 덮칩니다.</b> 웅크리는 순간 옆으로 피하면 놓칩니다.</li></ol>`,dop:()=>`<ul><li><b>사람을 다 죽이면 안 됩니다.</b> 생체 인증을 할 사람이 있어야 출구가 열립니다. 고치는 척, 겁먹은 척하며 1층까지 함께 올라가세요.</li><li><b>천장 환풍구로 다닐 수 있습니다.</b> 환풍구 아래에서 올라가면 통로를 기어 빠르게 옮겨 다니고, 안에서는 아무에게도 보이지 않습니다. 다만 기어가는 소리가 아래로 들리고, 드나드는 모습을 들키면 끝입니다.</li><li><b>변신은 언제든 풀고 다시 할 수 있습니다.</b> 하지만 그 자리에 점액이 남고, 누가 보면 들킵니다.</li><li><b>변신한 채로 투표에 뽑히면 죽지 않습니다.</b> 점액이 되어 달아나고, 혼자 있는 사람을 삼키면 그 모습으로 돌아옵니다. 원래 모습으로 뽑히면 그대로 격리됩니다.</li><li><b>마지막에 본모습이 되면 덮치기를 씁니다.</b> 바라보는 쪽으로 6미터쯤 날아가 닿은 사람을 잡아먹습니다. 놓치면 잠깐 비틀거립니다.</li></ul>`,
  sabo:()=>`<p>층마다 다섯 가지가 있습니다. 도플갱어가 앞까지 가서 직접 부숴야 하고, 누구나 고칠 수 있습니다.</p><ul><li><b>주 전원기:</b> 층 전체가 정전됩니다. 전원기를 고쳐야 불이 들어옵니다.</li><li><b>독가스 탱크:</b> 가스가 퍼지고, 모두 20초 마시면 죽습니다. 밸브를 잠그거나 멀리 피하세요. 도플갱어도 기침은 하지만 죽지 않습니다.</li><li><b>증기 배관:</b> 하얀 증기로 앞이 보이지 않습니다.</li><li><b>통신 중계기:</b> 지도와 CCTV, 비상 회의를 쓸 수 없습니다.</li><li><b>방화문 제어반:</b> 방문이 모두 닫혀 14초 동안 갇힙니다.</li></ul>`,
- key:()=>touch?`<dl><dt>걷기</dt><dd>왼쪽 아래 아무 곳이나 대고 밉니다. 손가락 자리에 동그라미가 생깁니다.</dd><dt>뛰기</dt><dd><b>뛰기</b> 버튼을 한 번 누르면 계속 뛰고, 다시 누르면 걷습니다. 뛰면 발소리가 커집니다.</dd><dt>둘러보기</dt><dd>오른쪽을 밉니다. 버튼 위에서 밀어도 됩니다.</dd><dt>조사하기</dt><dd>사람이나 장치에 가까이 가면 큰 버튼이 노랗게 켜지고 할 수 있는 일이 나옵니다.</dd><dt>단말기</dt><dd>지도와 갈 곳이 나오는 단말기를 꺼내거나 넣습니다.</dd></dl><p class="mut">시선 속도와 버튼 크기는 설정에서 바꿀 수 있습니다. 휴대폰은 가로로 돌리면 더 넓게 보입니다.</p>`:`<dl>${[['W A S D','걷기'],['Shift','누르고 있는 동안 뛰기. 발소리가 커집니다'],['마우스','둘러보기'],['E','조사하기, 고치기, 신고하기'],['R','단말기 꺼내기, 넣기'],['Tab','수첩'],['M','지도'],['T','가까운 사람에게 말하기'],['V','마이크 켜고 끄기'],['Q','도플갱어: 죽이기, 덮치기 / 연구원: 소화기 뿌리기'],['F','도플갱어: 삼키기'],['C','도플갱어: 변신하기, 풀기']].map(([k,t])=>`<dt>${k.split(' ').map(x=>`<kbd>${x}</kbd>`).join('')}</dt><dd>${t}</dd>`).join('')}</dl>`};
+ key:()=>touch?`<dl><dt>걷기</dt><dd>왼쪽 아래 아무 곳이나 대고 밉니다. 손가락 자리에 동그라미가 생깁니다.</dd><dt>뛰기</dt><dd><b>뛰기</b> 버튼을 한 번 누르면 계속 뛰고, 다시 누르면 걷습니다. 뛰면 발소리가 커집니다.</dd><dt>둘러보기</dt><dd>오른쪽을 밉니다. 버튼 위에서 밀어도 됩니다.</dd><dt>조사하기</dt><dd>사람이나 장치에 가까이 가면 큰 버튼이 노랗게 켜지고 할 수 있는 일이 나옵니다.</dd><dt>단말기</dt><dd>지도와 갈 곳이 나오는 단말기를 꺼내거나 넣습니다.</dd><dt>말하기</dt><dd>가까운 사람에게 말합니다. 봇도 알아듣고 대답합니다.</dd></dl><p class="mut">시선 속도와 버튼 크기는 설정에서 바꿀 수 있습니다. 휴대폰은 가로로 돌리면 더 넓게 보입니다.</p>`:`<dl>${[['W A S D','걷기'],['Shift','누르고 있는 동안 뛰기. 발소리가 커집니다'],['마우스','둘러보기'],['E','조사하기, 고치기, 신고하기'],['R','단말기 꺼내기, 넣기'],['Tab','수첩'],['M','지도'],['T','가까운 사람에게 말하기. 봇도 알아듣고 대답합니다'],['V','마이크 켜고 끄기'],['Q','도플갱어: 죽이기, 덮치기 / 연구원: 소화기 뿌리기'],['F','도플갱어: 삼키기'],['C','도플갱어: 변신하기, 풀기']].map(([k,t])=>`<dt>${k.split(' ').map(x=>`<kbd>${x}</kbd>`).join('')}</dt><dd>${t}</dd>`).join('')}</dl>`};
 function drawPanel(){
  const p=panel;if(!p)return;const el=$('#panel');
  if(p.k==='game'){if(!el._h)missionPanel(p,el);return}

@@ -1,7 +1,8 @@
 // 방장의 컴퓨터가 돌리는 규칙 엔진. 누가 도플갱어인지는 여기에만 있고, 각자에게 볼 수 있는 것만 보낸다.
 import {BOT_NAMES,SPEED,rnd,pick,shuffle,clamp,josa} from './data.js';
 import {slide,ROOMS,FN,FT,FI,ITEM,PARTS,SABO,SN,CLOUD,inCloud,setShut,hallC,floorAt,roomAt,roomName,los,blockedAt} from './map.js';
-import {tickBots,botHeard,botMeeting,botMeetHeard,botSee,botAfter,glance} from './bots.js';
+import {heard,chatter} from './talk.js';
+import {tickBots,botMeeting,botMeetHeard,botSee,botAfter,glance} from './bots.js';
 
 export const HOST={lobby:null,G:null,seq:1,dirty:false,net:null,toMe:null};
 const now=()=>Date.now(),S=sec=>sec*1000;
@@ -170,9 +171,12 @@ function end(win,why){const G=HOST.G;if(G.result)return;G.run=false;G.meet=null;
 export function backToLobby(){const G=HOST.G,l=HOST.lobby;if(!G)return;const keep=all().filter(p=>p.bot||p.on).map(p=>({sid:p.sid,net:p.net,name:p.own.name,bot:p.bot,rank:p.rank}));l.players=[...keep,...l.players.filter(p=>!p.bot&&!keep.some(k=>k.net===p.net))].slice(0,20);HOST.G=null;castLobby()}
 
 /* ---------- 대화 ---------- */
+// 봇이 대답을 생각하는 동안 들을 수 있는 사람에게 말줄임표를 띄운다
+const hears=(p,q)=>{const d=dist(p,q);return d<=16&&onF(p)===onF(q)&&(d<=7||los(p.x,p.z,q.x,q.z))};
+export function typing(p){for(const q of all())if(!q.bot&&q.on&&(HOST.G.meet||!q.alive||hears(p,q)))deliver(q.net,{t:'typing',sid:p.sid,name:p.look.name})}
 export function say(p,text){const G=HOST.G;if(p.goo&&p.alive)return note(p,'점액 상태에서는 말할 수 없습니다.','bad');if(p.duct&&p.alive&&!G.meet)return note(p,'환풍구 안에서 말하면 들킵니다.','bad');text=String(text||'').replace(/\s+/g,' ').trim().slice(0,120);if(!text)return;
- for(const q of all()){if(!p.alive&&q.alive)continue;if(p.alive&&q.alive&&!G.meet){const d=dist(p,q);if(d>16||onF(p)!==onF(q)||(d>7&&!los(p.x,p.z,q.x,q.z)))continue}
-  if(q.bot){if(q!==p&&q.alive)G.meet?0:botHeard(q,p,text);continue}if(q.on)deliver(q.net,{t:'say',sid:p.sid,ci:p.look.ci,name:p.look.name,text,gh:!p.alive})}if(G.meet&&p.alive&&!p.bot)botMeetHeard(p,text)}
+ for(const q of all()){if(!p.alive&&q.alive)continue;if(p.alive&&q.alive&&!G.meet&&!hears(p,q))continue;
+  if(q.bot)continue;if(q.on)deliver(q.net,{t:'say',sid:p.sid,ci:p.look.ci,name:p.look.name,text,gh:!p.alive})}if(p.alive&&!p.bot){if(G.meet)botMeetHeard(p,text);heard(p,text)}}
 
 /* ---------- 회의 ---------- */
 function startMeet(type,by,b){const G=HOST.G;if(G.meet||G.result||G.fin)return;
@@ -214,7 +218,7 @@ function tick(){const t=now(),real=Math.min(t-last,3000);last=t;const G=HOST.G;i
    if(p.duct&&Math.hypot(p.x-p.nx,p.z-p.nz)>4.5){p.nx=p.x;p.nz=p.z;fx('duct',p);botSee.duct(G,p)}
    if(!p.duct&&p.drip>c&&Math.hypot(p.x-p.dx,p.z-p.dz)>2.2){p.dx=p.x;p.dz=p.z;G.slime.push({x:+p.x.toFixed(1),z:+p.z.toFixed(1),f:onF(p),r:.32});if(G.slime.length>70)G.slime.shift();HOST.dirty=true}}
   if(c-seenAt>900||seenAt>c){seenAt=c;sight()}
-  tickBots(G,dt/1000)}
+  chatter(G);tickBots(G,dt/1000)}
  if(t-lastBots>110){lastBots=t;const d={};let n=0;for(const p of alive())if(p.bot){d[p.sid]=[+p.x.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(2),p.mv,0,...glance(G,p)];n++}if(n){HOST.net.send({t:'b',d});HOST.toMe({t:'b',d})}}
  if(HOST.dirty||t-lastSend>2500)send()}
 function sight(){const G=HOST.G,A=alive();for(const a of A){if(!a.bot)continue;const r=roomAt(a.x,a.z);if(r>=0&&ROOMS[r].x0!=null)a.room=r;if(a.duct)continue;const V=[];for(const b of A)if(a!==b&&!b.duct&&dist(a,b)<11&&see(a.x,a.z,b.x,b.z)){a.seen[b.look.ci]={r:roomAt(b.x,b.z),t:G.clock,name:b.look.name,x:b.x,z:b.z};V.push(b)}botSee.crowd(G,a,V)}}
