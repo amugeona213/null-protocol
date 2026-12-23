@@ -53,7 +53,11 @@ export function lightMap(f){const F=FLOORS[f],n=6,[ox,oy]=org(f),w=F.w*n,h=F.h*n
  const e=d.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=(y*w+x)*4;if(d[i]>10)continue;let b=i;for(const j of [-4,4,-w*4,w*4])if(d[i+j]>d[b])b=i+j;e[i]=d[b];e[i+1]=d[b+1];e[i+2]=d[b+2]}
  const t=new THREE.DataTexture(e,w,h);t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t}
 /* 표지판과 붙이는 그림들 */
-export function signTex(text,col,w=512,h=112){const [c,g]=canvas(w,h);g.fillStyle='#0e1112';g.fillRect(0,0,w,h);g.fillStyle='#1b2022';g.fillRect(4,4,w-8,h-8);g.fillStyle=C(col).lerp(C('#ffffff'),.08).getStyle();g.fillRect(4,4,h*.16,h-8);g.fillStyle='#cfd4cd';g.font=`700 ${h*.5}px ${FONT}`;g.textBaseline='middle';g.textAlign='center';g.fillText(text,w/2+h*.08,h/2+3,w-h*.7);grit(g,w,h,.3);g.fillStyle='rgba(0,0,0,.35)';for(let i=0;i<5;i++)g.fillRect(R()*w,R()*h,10+R()*70,1.5);return tex(c)}
+// 벽에 붙은 낡은 철판 명패: 바랜 글자, 녹이 흘러내린 나사 자리
+export function signTex(text,col,w=512,h=112){const [c,g]=canvas(w,h);g.fillStyle='#15181a';g.fillRect(0,0,w,h);g.fillStyle='#5b625e';g.fillRect(5,5,w-10,h-10);g.fillStyle='rgba(20,24,24,.55)';for(let i=0;i<26;i++)g.fillRect(R()*w,5,1+R()*3,h-10);g.fillStyle=C(col).lerp(C('#4a4a42'),.45).getStyle();g.fillRect(5,h-17,w-10,12);
+ g.fillStyle='#d3cdb8';g.font=`700 ${h*.46}px ${FONT}`;g.textBaseline='middle';g.textAlign='center';g.fillText(text,w/2,h*.45,w-h*.9);grit(g,w,h,.5);
+ for(const x of [18,w-18]){const q=g.createLinearGradient(0,h*.4,0,h);q.addColorStop(0,'rgba(92,46,18,.75)');q.addColorStop(1,'rgba(92,46,18,0)');g.fillStyle=q;g.fillRect(x-5,h*.42,10+R()*6,h*.5);g.fillStyle='#22282a';g.beginPath();g.arc(x,h*.42,6,0,7);g.fill()}
+ g.fillStyle='rgba(38,30,22,.5)';for(let i=0;i<22;i++)g.fillRect(R()*w,R()*h,3+R()*34,1+R()*2.5);for(let i=0;i<9;i++){g.fillStyle=`rgba(70,36,14,${.2+R()*.35})`;g.beginPath();g.ellipse(R()*w,R()<.5?6:h-6,8+R()*30,3+R()*9,0,0,7);g.fill()}return tex(c)}
 export const DECAL={hazard:0,splat:1,drag:2,hand:3,paper:4,crack:5,rust:6,warn:7,exit:8,mask:9,board:10,claw:11,rubble:12,panel:13,stop:14,arrow:15};
 let AT;export function atlas(){if(AT)return AT;const [c,g]=canvas(1024,1024),S=256,cellAt=(i,f)=>{g.save();g.translate(i%4*S,Math.floor(i/4)*S);g.beginPath();g.rect(1,1,S-2,S-2);g.clip();f();g.restore()};
  const blobs=(n,sp,r,fill)=>{g.fillStyle=fill;for(let i=0;i<n;i++){const a=R()*6.28,d=R()**.6*sp,q=r*(1-d/sp*.8)*(.4+R());g.beginPath();g.ellipse(128+Math.cos(a)*d,128+Math.sin(a)*d,q,q*(.6+R()*.5),a,0,7);g.fill()}};

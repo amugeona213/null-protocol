@@ -30,3 +30,6 @@ export const GAMES={
  order:{t:'차단기 올리기',d:'1번부터 6번까지 순서대로 스위치를 올리세요.',run(el,done){
   const o=shuffle([1,2,3,4,5,6]);el.innerHTML='<div class="sw">'+o.map(n=>`<button data-n="${n}"><i></i>${n}</button>`).join('')+'</div>';let at=1;const B=[...el.querySelectorAll('button')];
   B.forEach(b=>b.onclick=()=>{if(+b.dataset.n===at){b.className='up';sfx.click();if(++at>6)done()}else{sfx.bad();at=1;B.forEach(x=>x.className='')}});return()=>{}}}};
+// 같은 손 작업을 다른 이름으로 쓴다
+GAMES.valve={...GAMES.timing,t:'밸브 잠그기',d:'바늘이 초록 구간에 있을 때 돌리세요. 3번 성공하면 잠깁니다.'};
+GAMES.smash={...GAMES.palm,t:'설비 부수기',d:'다 찰 때까지 떼지 마세요. 누가 보면 바로 들킵니다.'};

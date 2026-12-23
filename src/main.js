@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import {$,$$,Q,DEV,esc,fmt,rid,clamp,josa,rnd,RANKS,rankOf,COLORS,GLYPHS,QUICK,INTRO,LOGS} from './data.js';
-import {CW,FN,FS,FT,ROOMS,FI,ITEM,PARTS,FLOORS,DUCT,grid,GW,org,hallC,floorAt,roomName,los,slide,slideDuct,blockedAt,near} from './map.js';
-import {World,makeAgent,makeMonster,makeSlime,animAgent,freeAgent,DUCT_EYE} from './world.js';
+import {CW,FN,FS,FT,ROOMS,FI,ITEM,PARTS,SABO,SN,inCloud,setShut,FLOORS,DUCT,grid,GW,org,hallC,floorAt,roomName,los,slide,slideDuct,blockedAt,near} from './map.js';
+import {World,makeAgent,makeMonster,makeSlime,makeBody,animBody,animAgent,freeAgent,DUCT_EYE} from './world.js';
 import {Net} from './net.js';
-import {HOST,initLobby,addBot,removePlayer,setMode,setLv,onPeerMsg,onPeerLeave,hostPos,startGame,backToLobby,act as hostAct} from './host.js';
+import {HOST,initLobby,addBot,removePlayer,setMode,setLv,onPeerMsg,onPeerLeave,hostPos,startGame,backToLobby,CHOKE,LOCK,LEAP,leapAt,act as hostAct} from './host.js';
 import {initAudio,sfx,setVol,getVol} from './audio.js';
 import {GAMES} from './games.js';
 
@@ -12,7 +12,7 @@ let touch=matchMedia('(pointer:coarse)').matches||!!Q.get('touch');
 let net,isHost=false,hostNet=null,L=null,S=null,P=null,ME=null,mySid=null,recvAt=0,world,screen='home',err='',panel=null,saved=false;
 const H0=hallC(0),me={x:H0.x,z:H0.z+5,yaw:0,pitch:-.03,mv:false,tpn:-1};
 const ag=new Map(); // sid -> 다른 사람의 3D 모습
-let lastSay=null,bubbles={},chatLog=[],alertSeen=0,logSeen=0,meetSeen=0,fSeen=-1,wasLit=true,wasFin=false,wasAlive=true,wasDuct=false,flick=0;
+let lastSay=null,bubbles={},chatLog=[],alertSeen=0,logSeen=0,meetSeen=0,fSeen=-1,wasLit=true,wasFin=false,wasAlive=true,wasDuct=false,wasLock=false,flick=0;
 const PROF=Object.assign({name:'',xp:0,games:0,wins:0},(()=>{try{return JSON.parse(localStorage.getItem('np_profile')||'{}')}catch(e){return {}}})());
 const saveProf=()=>{try{localStorage.setItem('np_profile',JSON.stringify(PROF))}catch(e){}};
 let sens=+(localStorage.getItem('np_sens')||1);
@@ -20,6 +20,8 @@ const clock=()=>P?P.clock+(P.run?(performance.now()-recvAt)*(P.speed||1):0):0;
 const inGame=()=>!!P&&!P.result;
 const pl=sid=>P?.players.find(p=>p.sid===sid);
 const myF=()=>floorAt(me.x,me.z);
+// 지금 층에서 고장 난 설비의 id (없으면 null), 가스나 증기 속인지
+const down=k=>P&&P.sab?.[k+P.f]!=null?k+P.f:null,noCom=()=>!!down('com')&&!P.fin,inFog=k=>{const id=down(k);return !!id&&!P.meet&&!ME.duct&&inCloud(id,k,clock()-P.sab[id],me.x,me.z)};
 const act=a=>{sendPos(true);if(isHost)hostAct(mySid,a);else net.send({t:'act',a},hostNet)};
 // 내용이 바뀔 때만, 그리고 누르고 있지 않을 때만 다시 그린다
 const held=new Map();
@@ -41,9 +43,14 @@ function onMsg(m,from){
  else if(m.t==='reject'){if((L||P)&&from!==hostNet)return;fail(m.reason)}
  else if(m.t==='state')onState(m);
  else if(m.t==='say')onSay(m);
- else if(m.t==='fx'){const d=Math.hypot(m.x-me.x,m.z-me.z),v=clamp(1-d/(m.k==='kill'||m.k==='eat'?15:18),0,1);if(m.k==='knock'&&v>0)flick=performance.now()+900;if(v>0)sfx[m.k]?.(v)}}
-function reset(){clearAgents();closePanel();html('#meet','');$('#meet').classList.remove('on');logSeen=alertSeen=meetSeen=0;fSeen=-1;chatLog=[];saved=false;wasLit=true;wasFin=false;wasAlive=true;wasDuct=world.duct=false;world.slime.clear();world.sk='';world.bodies.clear();world.bk={};world.eye=false}
-const move=(a,d)=>{if(Math.hypot(d[0]-a.x,d[1]-a.z)>5)a.g.position.set(d[0],0,d[1]);a.x=d[0];a.z=d[1];a.yaw=d[2];a.mv=!!d[3]};
+ else if(m.t==='fx'){if(m.s)motion(m);const d=Math.hypot(m.x-me.x,m.z-me.z),v=clamp(1-d/(m.k==='kill'||m.k==='eat'?15:m.k==='pounce'||m.k==='maul'?26:18),0,1);if(m.k==='knock'&&v>0)flick=performance.now()+900;if(v>0)sfx[m.k==='pounce'?'lunge':m.k]?.(v)}}
+// 한 번 하고 끝나는 동작: 덮치기, 물어뜯기, 기침, 죽이기
+const ACT={pounce:1.7,bite:2.5,cough:1.2,kill:.8,eat:1.7};let leap=null,bitten=null,selfM=null;
+function motion(m){const k=m.k==='maul'?'bite':m.k==='grab'?m.how:m.k,n=performance.now();if(!ACT[k])return;const a=ag.get(m.s);if(a){a.act={k,at:n};if(m.yaw!=null)a.yaw=m.yaw}
+ if(k==='pounce'&&m.s===mySid)leap={at:n,yaw:m.yaw};if(k==='bite'){if(m.v===mySid)bitten={at:n,by:m.s};if(m.s===mySid)leap={at:n,yaw:m.yaw,bite:1}}}
+const actOf=a=>{if(!a.act)return null;const t=(performance.now()-a.act.at)/1000*(P?.speed||1);if(t>ACT[a.act.k]){a.act=null;return null}return {k:a.act.k,t}};
+function reset(){leap=bitten=null;clearAgents();closePanel();html('#meet','');$('#meet').classList.remove('on');logSeen=alertSeen=meetSeen=0;fSeen=-1;chatLog=[];saved=false;wasLit=true;wasFin=false;wasAlive=true;wasLock=wasDuct=world.duct=false;world.slime.clear();world.sk='';world.bodies.clear();world.bk={};world.eye=false}
+const move=(a,d)=>{if(Math.hypot(d[0]-a.x,d[1]-a.z)>5)a.g.position.set(d[0],0,d[1]);a.x=d[0];a.z=d[1];a.yaw=d[2];a.mv=d[3]|0};
 function clearAgents(){for(const a of ag.values())freeAgent(a.g);ag.clear();$('#tags').innerHTML='';for(const k in tags)delete tags[k]}
 // 모습(ci)이 바뀌거나 본모습을 드러내면 3D 모델을 바꾼다
 function ensureAgent(sid,ci,mon,goo){let a=ag.get(sid);const k=mon?'m':goo?'g':ci;if(!a){a={x:H0.x,z:H0.z,yaw:0,mv:false};ag.set(sid,a)}if(a.k!==k){const o=a.g,g=mon?makeMonster():goo?makeSlime():makeAgent(ci);g.rotation.order='YXZ';if(o){g.position.copy(o.position);g.rotation.y=o.rotation.y;freeAgent(o)}else g.position.set(a.x,0,a.z);world.s.add(g);a.g=g;a.k=k}return a}
@@ -52,13 +59,14 @@ function onState(m){
  if(first){screen='game';reset();P.players.forEach((p,i)=>{if(p.sid!==mySid){const a=ensureAgent(p.sid,p.ci),t=i/P.players.length*6.283,h=hallC(P.f);move(a,[h.x+Math.sin(t)*5,h.z+Math.cos(t)*5,t,0])}})}
  for(const p of P.players)if(p.sid!==mySid){const a=ensureAgent(p.sid,p.ci,p.m,p.s||p.d);a.on=p.on;a.s=p.s;a.d=p.d;a.v=p.v;a.esc=p.esc;a.ice=p.ice}
  if(ME.tp&&ME.tp.n!==me.tpn){Object.assign(me,{tpn:ME.tp.n,x:ME.tp.x,z:ME.tp.z,yaw:ME.tp.yaw,pitch:-.05,mv:false});sendPos(true)}
+ {const k=(P.lock||0)>P.clock&&!P.meet;setShut(k?P.f:-1);if(k&&!wasLock&&!first)sfx.slam();wasLock=k}
  if(ME.duct!==wasDuct){wasDuct=ME.duct;if(ME.duct)closePanel()}world.duct=ME.duct&&ME.alive;
  world.eye=ME.dop||!ME.alive;world.noTorch=ME.dop&&(!!P.fin||ME.goo)&&!ME.duct;
  for(const a of P.alerts)if(a.id>alertSeen){alertSeen=a.id;if(!first)feed(a.m,a.k,a.k==='bad'?5600:5000)}
  for(const l of ME.log)if(l.id>logSeen){logSeen=l.id;if(!first){feed(l.m,'me '+l.k,4200);l.k==='good'?sfx.ok():l.k==='bad'?sfx.bad():sfx.note()}}
  if(P.f!==fSeen){if(fSeen>=0)sfx.phase();fSeen=P.f}
  if(!P.lit&&wasLit&&!first)sfx.dark();wasLit=P.lit;if(P.fin&&!wasFin){closePanel();sfx.roar();flick=performance.now()+1600}wasFin=!!P.fin;
- if(!ME.alive&&wasAlive){closePanel();if(!ME.esc){$('#fx').classList.add('hit');setTimeout(()=>$('#fx').classList.remove('hit'),120)}deadAt=performance.now()}wasAlive=ME.alive;
+ if(!ME.alive&&wasAlive){closePanel();if(!ME.esc){$('#fx').classList.add('hit');setTimeout(()=>$('#fx').classList.remove('hit'),120)}deadAt=performance.now()+(bitten?LEAP.bite:0)}wasAlive=ME.alive;
  if(P.meet){if(P.meet.id!==meetSeen){meetSeen=P.meet.id;closePanel();chatLog=[];html('#ml','');sfx.meet();unlock()}P.meet.end=performance.now()+P.meet.left}
  if(first&&!P.result&&P.clock<9000){open('role');sfx.alarm()}
  if(P.result&&!saved){saved=true;closePanel();unlock();const r=P.result.rows.find(r=>r.sid===mySid);PROF.last=10+(r.win?40:0)+Math.min(30,r.fix*4+r.bio*5+r.vote*8+r.kill*5+(r.fate==='탈출'&&!r.dop?15:0));PROF.old=PROF.xp;PROF.xp+=PROF.last;PROF.games++;if(r.win)PROF.wins++;saveProf();screen='result';r.win?sfx.phase():sfx.alarm()}
@@ -134,6 +142,9 @@ function nextGoal(){
  if(ME.duct)return {t:'환풍구 안입니다. 빠르게 움직일 수 있지만, 기어가는 소리가 아래로 들립니다. 주황색 구멍으로 내려가세요.'};
  if(ME.goo&&f!==P.prev)return {t:ME.cd.kill>c?'숨어서 기다리세요. 곧 사람을 삼킬 수 있습니다.':'혼자 있는 사람을 삼켜 새 모습을 얻으세요.'};
  if(f===P.prev)return {t:`계단으로 올라가세요. ${Math.max(0,Math.ceil((P.sealAt-c)/1000))}초 뒤 봉쇄됩니다.`,i:ITEM['up'+f]};
+ if(inFog('gas'))return {t:'독가스입니다! 가스가 없는 곳으로 나가세요!'};
+ if(down('pow'))return {t:`부서진 주 전원기를 고치세요. (${ROOMS[ITEM['pow'+f].room].n})`,i:ITEM['pow'+f]};
+ if(noCom())return {t:`통신이 끊겼습니다. 통신 중계기를 고치세요. (${ROOMS[ITEM['com'+f].room].n})`,i:ITEM['com'+f]};
  if(!P.lit)return {t:'차단기를 올려 이 층의 전원을 켜세요.',i:ITEM['br'+f]};
  const b=broken();if(ME.part!=null){const d=nr('dev',i=>i.k===ME.part&&P.devs[i.id]===0);if(d)return {t:`${josa(PARTS[ME.part].n,'으로/로')} ${josa(d.n,'을/를')} 고치세요.`,i:d}}
  const own=!ME.dop&&!ME.rest&&!ME.scan&&P.bio.done<P.bio.need;
@@ -141,18 +152,19 @@ function nextGoal(){
  if(own)return {t:'중앙 홀에서 생체 인증을 하세요.',i:ITEM['bio'+f]};
  if(P.bio.done<P.bio.need)return {t:ME.dop?'당신은 인증할 수 없습니다. 사람이 인증하게 만드세요.':'다른 사람이 생체 인증을 하도록 지켜 주세요.',i:ITEM['bio'+f]};
  return {t:'계단이 곧 열립니다.'}}
+const WARN={pow:'주 전원기 고장',gas:'독가스 새는 중',steam:'증기 배관 터짐',com:'통신 두절',lock:'방화문 닫힘'};
 function hud(){
  const c=clock(),fin=P.fin,D=Object.values(P.devs),df=D.filter(Boolean).length;todo=nextGoal();
  html('#tl',fin?`<div class="ph">1층 탈출<b data-exp="${fin.open>c?fin.open:fin.until}" data-f="m">${fmt((fin.open>c?fin.open:fin.until)-c)}</b></div><div class="lbl"><span>${fin.open>c?'출구가 열리는 중':'출구가 닫히기까지'}</span></div><div class="sys"><div style="--c:#8fe08a">탈출한 사람<u><b>${fin.esc}</b> / ${fin.need}명</u></div></div>`
-  :`<div class="ph">${FT[P.f]}<b data-exp="${P.end}" data-f="m">${fmt(P.end-c)}</b></div><div class="lift">${P.fl.map((f,i)=>`<i class="${i<P.fi?'done':i===P.fi?'on':''}">${FS[f]}</i>`).join('')}</div><div class="sys"><div style="--c:${P.lit?'#8fe08a':'#ec6250'}">전원<u>${P.lit?'<b>켜짐</b>':'꺼짐'}</u></div><div style="--c:#f2c14e">고친 장치<u><b>${df}</b> / ${D.length}</u></div><div style="--c:#5aa9e6">생체 인증<u><b>${P.bio.done}</b> / ${P.bio.need}명</u></div></div>`);
+  :`<div class="ph">${FT[P.f]}<b data-exp="${P.end}" data-f="m">${fmt(P.end-c)}</b></div><div class="lift">${P.fl.map((f,i)=>`<i class="${i<P.fi?'done':i===P.fi?'on':''}">${FS[f]}</i>`).join('')}</div><div class="sys"><div style="--c:${P.lit?'#8fe08a':'#ec6250'}">전원<u>${P.lit?'<b>켜짐</b>':'꺼짐'}</u></div><div style="--c:#f2c14e">고친 장치<u><b>${df}</b> / ${D.length}</u></div><div style="--c:#5aa9e6">생체 인증<u><b>${P.bio.done}</b> / ${P.bio.need}명</u></div></div>${P.meet?'':SABO.filter(down).map(k=>`<div class="warn">${WARN[k]}${k==='lock'?` (${cd(P.lock,'','초')})`:k==='pow'||k==='com'?'':`: ${ROOMS[ITEM[down(k)].room].n}`}</div>`).join('')}`);
  const kills=ME.dop&&ME.alive,du=ME.duct;
  html('#tr',`<h3>${ME.alive?ME.dop?'<span style="color:#ff9d8c">도플갱어</span>':'연구원':ME.esc?'탈출':'유령'}</h3><p class="${ME.dop?'k':''}">${!ME.alive?esc(ME.fate):ME.dop?`지금 모습: ${esc(ME.name)}${ME.name!==ME.own?` (원래 ${esc(ME.own)})`:''} · 남은 사람 ${ME.hum}명${!P.fin&&ME.hum<=2?' <b style="color:#ff9d8c">다 죽으면 출구를 열 사람이 없습니다!</b>':''}`:'사람 사이에 도플갱어가 숨어 있습니다.'}</p>${ME.part!=null&&ME.alive?`<p class="part" style="--c:${PARTS[ME.part].c}">손에 든 것: ${PARTS[ME.part].n}</p>`:''}${ME.ext&&ME.alive?'<p class="part" style="--c:#3f7fd1">냉각 소화기</p>':''}<div class="todo">${todo.t}</div>`);
  const mb=ME.may&&ME.may.until>c?`<div class="o"><b>${esc(ME.may.name)}</b>의 모습을 빼앗을 수 있습니다. (${cd(ME.may.until,'','초')})<br><span class="mut">빼앗으면 지금 모습인 ${josa(esc(ME.name),'은/는')} ${ME.name===ME.own?'숨겨지고, 나중에 변신을 풀 수 있습니다':'버려집니다'}.</span><div class="row"><button class="b main" data-a="morph" data-v="1">${touch?'':'<kbd>C</kbd> '}변신하기</button><button class="b line" data-a="morph" data-v="">그대로 있기</button></div></div>`:'';html('#offer',P.meet?'':mb);
  const pb=(k,key,n,t,off)=>touch?`<button class="pw" data-a="${k}" ${t>c||off?'disabled':''}>${n}${t>c?`<br><span data-exp="${t}">0초</span>`:''}</button>`:`<span class="pw ${t>c||off?'':'on'}"><kbd>${key}</kbd>${n} ${t>c?cd(t,'','초'):''}</span>`,busy=ME.cd.kill;
- const pw=!ME.alive?(ME.esc?'':pb('knock','E','두드리기',ME.cd.knock||0)):kills?(ME.goo||du?'':pb('kill','Q','죽이기',busy))+(fin?'':(du?'':pb('eat','F','삼키기',busy))+pb('sabo','X','정전',ME.cd.sabo,!P.lit)+(ME.form&&!mb?pb('form','C',ME.name===ME.own?'다시 변신':'변신 풀기',ME.cd.form||0):'')):ME.ext&&fin?pb('spray','Q','소화기',0):'';
+ const pw=!ME.alive?(ME.esc?'':pb('knock','E','두드리기',ME.cd.knock||0)):kills?(ME.goo||du?'':pb('kill','Q',fin?'덮치기':'죽이기',busy))+(fin?'':(du?'':pb('eat','F','삼키기',busy))+(touch?'':`<span class="pw ${ME.cd.sabo>c?'':'on'}">설비 부수기 ${ME.cd.sabo>c?cd(ME.cd.sabo,'','초'):'가능'}</span>`)+(ME.form&&!mb?pb('form','C',ME.name===ME.own?'다시 변신':'변신 풀기',ME.cd.form||0):'')):ME.ext&&fin?pb('spray','Q','소화기',0):'';
  if(!touch)html('#keys',pw+`<span><kbd>Tab</kbd>수첩</span><span><kbd>M</kbd>지도</span><span><kbd>T</kbd>말하기</span><span><kbd>V</kbd>${micOn?'마이크 켜짐':'마이크'}</span>`);
  if(touch)html('#tb',`<div class="pws">${pw}</div><button class="act" data-a="act" id="ab">가까이 가세요</button><button data-a="note">수첩</button><button data-a="map">지도</button><button data-a="talk">말하기</button><button data-a="mic">${micOn?'음성<br>켜짐':'음성'}</button>`);
- const d=$('#down'),gone=!ME.alive&&performance.now()-deadAt<6500&&!P.meet,ice=ME.alive&&ME.stun>c&&P.fin;d.className=gone||ice?(ME.esc||ice?'on q':'on'):'';html(d,gone?(ME.esc?'<div><h2>탈출했습니다</h2><p>바깥 공기가 느껴집니다.</p></div>':`<div><h2>${ME.fate==='격리됨'?'투표로 격리되었습니다':ME.fate==='삼켜짐'?'도플갱어에게 삼켜졌습니다':ME.fate==='떠남'?'시설을 떠났습니다':'살해당했습니다'}</h2><p>이제 유령이 되어 끝까지 지켜볼 수 있습니다.</p></div>`):ice?`<div><h2>${!ME.ice?'본모습을 드러내는 중':'얼어붙었습니다'}</h2></div>`:'')}
+ const d=$('#down'),gone=!ME.alive&&performance.now()-deadAt<6500&&performance.now()>=deadAt&&!P.meet,ice=ME.alive&&ME.stun>c&&P.fin&&(ME.ice||c<P.fin.until-85000);d.className=gone||ice?(ME.esc||ice?'on q':'on'):'';html(d,gone?(ME.esc?'<div><h2>탈출했습니다</h2><p>바깥 공기가 느껴집니다.</p></div>':`<div><h2>${ME.fate==='격리됨'?'투표로 격리되었습니다':ME.fate==='잡아먹힘'?'도플갱어에게 잡아먹혔습니다':ME.fate==='독가스'?'독가스에 쓰러졌습니다':ME.fate==='삼켜짐'?'도플갱어에게 삼켜졌습니다':ME.fate==='떠남'?'시설을 떠났습니다':'살해당했습니다'}</h2><p>이제 유령이 되어 끝까지 지켜볼 수 있습니다.</p></div>`):ice?`<div><h2>${!ME.ice?'본모습을 드러내는 중':'얼어붙었습니다'}</h2></div>`:'')}
 function drawChat(){
  if(P?.meet){const m=$('#ml');html(m,chatLog.map(l=>`<div><b style="color:${['#2d4f8f','#30343a','#5e6b2d','#7a5539','#a3324f','#1f7a6b'].includes(l.c)?({'#2d4f8f':'#7f9fdc','#30343a':'#a9b0b8','#5e6b2d':'#a5b566','#7a5539':'#c79a76','#a3324f':'#dd7390','#1f7a6b':'#5fc0ae'})[l.c]:l.c}">${esc(l.n)}</b>${esc(l.x)}</div>`).join('')||'<p class="mut">먼저 말을 꺼내 보세요. 누가 어디에 있었는지부터 맞춰 보면 좋아요.</p>');m.scrollTop=1e6}
  const now=performance.now();html('#log',chatLog.filter(l=>now-l.at<14000||chatting).slice(-6).map(l=>`<div><b>${esc(l.n)}</b>${esc(l.x)}</div>`).join(''))}
@@ -177,7 +189,7 @@ function closePanel(){if(!panel)return;stopGame?.();stopGame=null;panel=null;$('
 const frame=(t,b,{x=true,c='',tabs=''}={})=>`<div class="card" role="dialog" aria-label="${t.replace(/<[^>]*>/g,'').trim()}" style="--c:${c||'var(--teal)'}"><header><h2>${t}</h2>${x?'<button class="x" data-a="close" aria-label="닫기">✕</button>':''}</header>${tabs}<div class="bd">${b}</div></div>`;
 function playGame(g,item,fin){open('game',{g,item,fin})}
 function setBody(h){const p=$('#panel'),o=p.querySelector('.bd'),t=o?.scrollTop||0;html(p,h);const n=p.querySelector('.bd');if(n&&t)n.scrollTop=t}
-const HOW=()=>`<div class="how"><p style="margin-bottom:12px">${INTRO.slice(0,3).join(' ')}</p><ol><li><b>한 층씩 고치며 올라가세요.</b> 차단기를 올려 전원을 켜고, 부품을 찾아 고장 난 장치를 고치고, 중앙 홀에서 생체 인증을 하면 위층 계단이 열립니다.</li><li><b>우리 중 누군가는 도플갱어입니다.</b> 혼자 있는 사람을 죽여 시체를 남기거나, 통째로 삼켜 그 모습을 빼앗습니다. 삼킨 자리에는 검은 점액이 남습니다.</li><li><b>믿었던 사람도 다시 의심하세요.</b> 도플갱어가 모습을 바꾸면 쓰던 모습은 사라지고, 변신을 풀면 다시 나타납니다. 누가 사라졌는지, 언제 당했는지는 아무도 알려 주지 않습니다. 회의에 모인 얼굴을 보고 직접 추리하세요. 천장에서 소리가 나면 누군가 환풍구를 지나가는 중입니다.</li><li><b>도플갱어는 생체 인증을 통과하지 못합니다.</b> 하지만 사람도 가끔 인식 오류가 나고, 인증한 사람은 한 층을 쉬어야 합니다.</li><li><b>시체를 보면 신고하세요.</b> 모두 모여 이야기하고, 투표로 한 명을 격리합니다. 격리된 사람은 돌아오지 못합니다. 하지만 <b>변신한 도플갱어를 뽑으면 껍데기만 남고</b>, 본체는 검은 점액이 되어 달아납니다. 다른 사람을 삼키기 전까지는 사람인 척할 수 없으니 뭉쳐 다니세요.</li><li><b>1층 출구가 열리면 도플갱어가 본모습을 드러냅니다.</b> 정해진 수만큼 탈출하면 연구원이 이기고, 막아 내면 도플갱어가 혼자 빠져나갑니다.</li></ol><h3>도플갱어가 되었다면</h3><p>사람을 다 죽이면 안 됩니다. 생체 인증을 할 사람이 있어야 출구가 열립니다. 고치는 척, 겁먹은 척하며 1층까지 함께 올라가세요. 천장 환풍구 아래에서 <b>환풍구로 올라가면</b> 통로를 기어 빠르게 옮겨 다닐 수 있고, 안에서는 아무에게도 보이지 않습니다. 다만 기어가는 소리가 아래로 들리고, 드나드는 모습을 들키면 끝입니다. 전원도 끊을 수 있습니다. 변신은 언제든 풀고 다시 할 수 있지만, 그 자리에 점액이 남고 누가 보면 들킵니다. <b>변신한 채로 투표에 뽑히면 죽지 않고</b> 점액이 되어 달아나고, 혼자 있는 사람을 삼키면 그 모습으로 돌아옵니다. 원래 모습으로 뽑히면 그대로 격리됩니다.</p><h3>조작</h3>${touch?'<p>왼쪽 동그라미로 걷고, 화면 아무 곳이나 밀어 둘러봅니다. 사람이나 장치에 가까이 가면 큰 버튼에 할 수 있는 일이 나옵니다. 휴대폰은 가로로 돌리면 더 넓게 보입니다.</p>':'<p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 걷기 · <kbd>Shift</kbd> 조용히 걷기 · 마우스 둘러보기 · <kbd>E</kbd> 조사하기 · <kbd>Tab</kbd> 수첩 · <kbd>M</kbd> 지도 · <kbd>T</kbd> 말하기 · <kbd>V</kbd> 마이크 · 도플갱어: <kbd>Q</kbd> 죽이기 <kbd>F</kbd> 삼키기 <kbd>X</kbd> 정전 <kbd>C</kbd> 변신하기·풀기</p>'}</div>`;
+const HOW=()=>`<div class="how"><p style="margin-bottom:12px">${INTRO.slice(0,3).join(' ')}</p><ol><li><b>한 층씩 고치며 올라가세요.</b> 차단기를 올려 전원을 켜고, 부품을 찾아 고장 난 장치를 고치고, 중앙 홀에서 생체 인증을 하면 위층 계단이 열립니다.</li><li><b>우리 중 누군가는 도플갱어입니다.</b> 혼자 있는 사람을 죽여 시체를 남기거나, 통째로 삼켜 그 모습을 빼앗습니다. 삼킨 자리에는 검은 점액이 남습니다.</li><li><b>믿었던 사람도 다시 의심하세요.</b> 도플갱어가 모습을 바꾸면 쓰던 모습은 사라지고, 변신을 풀면 다시 나타납니다. 누가 사라졌는지, 언제 당했는지는 아무도 알려 주지 않습니다. 회의에 모인 얼굴을 보고 직접 추리하세요. 천장에서 소리가 나면 누군가 환풍구를 지나가는 중입니다.</li><li><b>도플갱어는 생체 인증을 통과하지 못합니다.</b> 하지만 사람도 가끔 인식 오류가 나고, 인증한 사람은 한 층을 쉬어야 합니다.</li><li><b>시체를 보면 신고하세요.</b> 모두 모여 이야기하고, 투표로 한 명을 격리합니다. 격리된 사람은 돌아오지 못합니다. 하지만 <b>변신한 도플갱어를 뽑으면 껍데기만 남고</b>, 본체는 검은 점액이 되어 달아납니다. 다른 사람을 삼키기 전까지는 사람인 척할 수 없으니 뭉쳐 다니세요.</li><li><b>1층 출구가 열리면 도플갱어가 본모습을 드러냅니다.</b> 정해진 수만큼 탈출하면 연구원이 이기고, 막아 내면 도플갱어가 혼자 빠져나갑니다. 본모습은 <b>웅크렸다가 앞으로 몸을 던져 덮칩니다.</b> 웅크리는 순간 옆으로 피하면 놓칩니다.</li></ol><h3>도플갱어가 되었다면</h3><p>사람을 다 죽이면 안 됩니다. 생체 인증을 할 사람이 있어야 출구가 열립니다. 고치는 척, 겁먹은 척하며 1층까지 함께 올라가세요. 천장 환풍구 아래에서 <b>환풍구로 올라가면</b> 통로를 기어 빠르게 옮겨 다닐 수 있고, 안에서는 아무에게도 보이지 않습니다. 다만 기어가는 소리가 아래로 들리고, 드나드는 모습을 들키면 끝입니다. 변신은 언제든 풀고 다시 할 수 있지만, 그 자리에 점액이 남고 누가 보면 들킵니다. <b>변신한 채로 투표에 뽑히면 죽지 않고</b> 점액이 되어 달아나고, 혼자 있는 사람을 삼키면 그 모습으로 돌아옵니다. 원래 모습으로 뽑히면 그대로 격리됩니다. 마지막에 본모습이 되면 죽이기 대신 <b>덮치기</b>를 씁니다. 바라보는 쪽으로 6미터쯤 날아가 닿은 사람을 잡아먹습니다. 놓치면 잠깐 비틀거립니다.</p><h3>도플갱어가 부술 수 있는 설비</h3><p>층마다 다섯 가지가 있습니다. 도플갱어가 앞까지 가서 직접 부숴야 하고, 누구나 고칠 수 있습니다.</p><ul><li><b>주 전원기:</b> 층 전체가 정전됩니다. 전원기를 고쳐야 불이 들어옵니다.</li><li><b>독가스 탱크:</b> 가스가 퍼지고, 모두 20초 마시면 죽습니다. 밸브를 잠그거나 멀리 피하세요. 도플갱어도 기침은 하지만 죽지 않습니다.</li><li><b>증기 배관:</b> 하얀 증기로 앞이 보이지 않습니다.</li><li><b>통신 중계기:</b> 지도와 CCTV, 비상 회의를 쓸 수 없습니다.</li><li><b>방화문 제어반:</b> 방문이 모두 닫혀 14초 동안 갇힙니다.</li></ul><h3>조작</h3>${touch?'<p>왼쪽 동그라미로 걷고, 끝까지 밀면 뜁니다(발소리가 커집니다). 화면 아무 곳이나 밀어 둘러봅니다. 사람이나 장치에 가까이 가면 큰 버튼에 할 수 있는 일이 나옵니다. 휴대폰은 가로로 돌리면 더 넓게 보입니다.</p>':'<p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 걷기 · <kbd>Shift</kbd> 누른 채 뛰기 (발소리가 커집니다) · 마우스 둘러보기 · <kbd>E</kbd> 조사하기 · <kbd>Tab</kbd> 수첩 · <kbd>M</kbd> 지도 · <kbd>T</kbd> 말하기 · <kbd>V</kbd> 마이크 · 도플갱어: <kbd>Q</kbd> 죽이기 <kbd>F</kbd> 삼키기 <kbd>C</kbd> 변신하기·풀기</p>'}</div>`;
 function drawPanel(){
  const p=panel;if(!p)return;const el=$('#panel');
  if(p.k==='game'){if(el._h)return;const g=GAMES[p.g];html(el,frame(g.t,`<p style="margin-bottom:12px">${g.d}</p><div class="mg"></div>`));stopGame=g.run(el.querySelector('.mg'),()=>{if(p.won)return;p.won=1;sfx.ok();setTimeout(()=>{if(panel!==p)return;closePanel();p.fin();relock()},260)});return}
@@ -189,7 +201,7 @@ function drawPanel(){
  if(p.k==='fake')return setBody(frame('어떻게 할까요?',`<div class="jobs"><button data-a="fix" data-v=""><h3>진짜로 고치기</h3><p>출구가 가까워지고, 의심도 덜 받습니다.</p></button><button data-a="fix" data-v="1"><h3>고치는 척하기</h3><p>잠시 뒤 다시 고장 납니다. 누가 고쳤는지 본 사람이 있다면 의심받습니다.</p></button></div>`,{c:'var(--red)'}));
  if(p.k==='test'){const I=ITEM[p.item],T=P.players.filter(x=>x.sid!==mySid&&x.v&&!x.s&&!x.d&&x.on&&(a=>a&&Math.hypot(a.x-I.x,a.z-I.z)<6.5)(ag.get(x.sid)));return setBody(frame('점액 검사기',`<p style="margin-bottom:12px">시약이 <b>한 번</b> 쓸 만큼만 남았습니다. 검사기 가까이 있는 사람 가운데 한 명을 고르세요. 결과는 나만 볼 수 있습니다.</p><div class="pick">${T.map(x=>`<button data-a="test" data-v="${x.sid}">${av(x)} ${esc(x.name)}</button>`).join('')||'<b>가까이에 아무도 없습니다. 검사할 사람을 데려오세요.</b>'}</div>`))}
  if(p.k==='cctv'){if(!el._h)html(el,frame(`${FN[P.f]} CCTV`,`<p style="margin-bottom:10px">점 하나가 한 사람입니다. 누구인지는 알 수 없습니다.</p><div class="map"><canvas width="930" height="750"></canvas></div>`,{c:'#a8443a'}));return}
- if(p.k==='map'){if(!el._h)html(el,frame(`${FN[myF()]} ${FT[myF()]} 지도`,`<div class="map"><canvas width="930" height="750"></canvas></div><p class="mut" style="margin-top:8px">화살표가 나, 빨간 네모가 고장 난 장치, 색 동그라미가 부품 상자입니다.${ME.dop?' 주황색 선은 나만 아는 환풍구 통로입니다.':''}</p>`));return}
+ if(p.k==='map'){if(!el._h)html(el,frame(`${FN[myF()]} ${FT[myF()]} 지도`,`<div class="map"><canvas width="930" height="750"></canvas></div><p class="mut" style="margin-top:8px">화살표가 나, 빨간 네모가 고장 난 장치, 색 동그라미가 부품 상자입니다.${ME.dop?' 주황색 선은 나만 아는 환풍구 통로, 주황색 마름모는 부술 수 있는 설비입니다.':''}</p>`));return}
  if(p.k==='note'){p.tab=p.tab||'ppl';const tab=(k,n)=>`<button class="${p.tab===k?'on':''}" data-a="ptab" data-v="${k}">${n}</button>`,ST={ok:'확인된 것 없음',dead:'<b style="color:var(--rt)">사망 확인</b>',out:'격리됨'};let b='';
   if(p.tab==='ppl')b=`<table><tr><th>이름</th><th>확인된 상태</th></tr>${P.roster.map(r=>`<tr><td>${av(r)} <b>${esc(r.name)}</b>${r.ci===ME.ci?' (나)':''}</td><td>${ST[r.st]}</td></tr>`).join('')}</table><p class="mut" style="margin-top:8px">누가 사라졌는지, 누가 다시 나타났는지는 적혀 있지 않습니다. 회의에 모인 얼굴을 직접 살펴보세요.</p>`;
   if(p.tab==='log')b=`<table>${[...ME.log].reverse().map(l=>`<tr><td class="n mut">${fmt(l.t)}</td><td>${esc(l.m)}</td></tr>`).join('')||'<tr><td>아직 기록이 없습니다.</td></tr>'}</table>`;
@@ -205,7 +217,7 @@ const A={
  copy:async()=>{const u=invite();try{await navigator.clipboard.writeText(u);const b=$('[data-a=copy]');b.textContent='복사했어요. 친구에게 붙여넣어 보내세요';setTimeout(()=>{$('#screen')._h=null;render()},2200)}catch(e){prompt('이 링크를 복사해 보내세요',u)}},
  kick:v=>removePlayer(v),mode:v=>setMode(+v),bot:()=>addBot(),start:()=>startGame(),again:()=>backToLobby(),
  ptab:v=>{panel.tab=v;drawPanel()},fix:v=>{const item=panel.item;closePanel();act({type:'fix',item,fake:!!v});relock()},test:v=>{act({type:'test',item:panel.item,to:v});closePanel();relock()},
- morph:v=>ME?.may&&act({type:'morph',yes:!!v}),form:()=>{if(!ME?.form||!ME.alive||P.fin||P.meet||panel||ME.cd.form>clock())return;const f=ME.form,n=performance.now();if(f.gone&&n>formAsk){formAsk=n+6000;return feed(`${josa(f.name,'은/는')} 지난 회의에 없던 얼굴이라 의심받을 수 있습니다. 그래도 바꾸려면 한 번 더 누르세요.`,'me bad',6000)}formAsk=0;act({type:'form'})},sabo:()=>ME.dop&&ME.alive&&act({type:'sabo'}),kill:()=>doPower('kill'),eat:()=>doPower('eat'),spray:()=>doPower('kill'),knock:()=>act({type:'knock'}),
+ morph:v=>ME?.may&&act({type:'morph',yes:!!v}),form:()=>{if(!ME?.form||!ME.alive||P.fin||P.meet||panel||ME.cd.form>clock())return;const f=ME.form,n=performance.now();if(f.gone&&n>formAsk){formAsk=n+6000;return feed(`${josa(f.name,'은/는')} 지난 회의에 없던 얼굴이라 의심받을 수 있습니다. 그래도 바꾸려면 한 번 더 누르세요.`,'me bad',6000)}formAsk=0;act({type:'form'})},kill:()=>doPower('kill'),eat:()=>doPower('eat'),spray:()=>doPower('kill'),knock:()=>act({type:'knock'}),
  ready:()=>{act({type:'ready'});readyId=P.meet.id;meetUI()},vote:v=>{myVote=v;act({type:'vote',to:v});meetUI()},
  note:()=>open('note'),map:()=>open('map'),talk:()=>openChat(),mic:()=>toggleMic(),act:()=>doAct(),say:v=>{act({type:'say',text:v});closeChat()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled){initAudio();A[b.dataset.a]?.(b.dataset.v);return}if(e.target.id==='panel'&&panel&&!['role','game'].includes(panel.k))A.close()});
@@ -233,7 +245,7 @@ addEventListener('keydown',e=>{
  if(panel){if(e.code==='Tab'&&panel.k==='note'||e.code==='KeyM'&&panel.k==='map'||e.code==='KeyE'&&!['role','game'].includes(panel.k)){e.preventDefault();A.close()}return}
  if(P.meet)return;if(e.ctrlKey||e.metaKey||e.altKey)return;
  keys[e.code]=true;if(e.repeat)return;
- switch(e.code){case 'KeyE':doAct();break;case 'KeyQ':doPower('kill');break;case 'KeyF':doPower('eat');break;case 'KeyC':ME.may?A.morph('1'):A.form();break;case 'KeyX':A.sabo();break;case 'Tab':e.preventDefault();open('note');break;case 'KeyM':open('map');break;case 'KeyT':case 'Enter':e.preventDefault();openChat();break;case 'KeyV':toggleMic();break}
+ switch(e.code){case 'KeyE':doAct();break;case 'KeyQ':doPower('kill');break;case 'KeyF':doPower('eat');break;case 'KeyC':ME.may?A.morph('1'):A.form();break;case 'Tab':e.preventDefault();open('note');break;case 'KeyM':open('map');break;case 'KeyT':case 'Enter':e.preventDefault();openChat();break;case 'KeyV':toggleMic();break}
  if(/^Arrow|Space/.test(e.code))e.preventDefault()});
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>{for(const k in keys)keys[k]=false});addEventListener('resize',()=>view=-1);
 let drag=null;
@@ -261,30 +273,31 @@ function findAim(){
  if(!inGame()||P.meet||panel||!ME.alive||ME.stun>clock())return null;const fx=-Math.sin(me.yaw),fz=-Math.cos(me.yaw),f=myF();let best=null,bs=9;
  const test=(x,z,max,min,bias,o)=>{const dx=x-me.x,dz=z-me.z,d=Math.hypot(dx,dz);if(d>max)return;const dot=d<.5?1:(dx*fx+dz*fz)/d;if(dot<min)return;const s=d-dot*2+bias;if(s<bs&&los(me.x,me.z,x,z)){bs=s;best=o}};
  if(ME.duct){for(const i of FI[f])if(i.type==='vent'&&Math.hypot(i.x-me.x,i.z-me.z)<1.5)return {i};return null}
- for(const i of FI[f]){if(i.type==='vent'){if(ME.dop&&!P.fin){const d=Math.hypot(i.x-me.x,i.z-me.z);if(d<1.7&&d-(me.pitch>.5?4:.6)<bs){bs=d-(me.pitch>.5?4:.6);best={i}}}continue}if(ME.goo&&i.type!=='stair')continue;test(i.type==='stair'?i.sx:i.x,i.type==='stair'?i.sz:i.z,i.type==='table'?3.9:i.type==='stair'||i.type==='exit'?3.4:2.7,i.type==='stair'?-1:.5,i.type==='table'?1.4:0,{i})}
+ for(const i of FI[f]){if(i.type==='vent'){if(ME.dop&&!P.fin){const d=Math.hypot(i.x-me.x,i.z-me.z);if(d<1.7&&d-(me.pitch>.5?4:.6)<bs){bs=d-(me.pitch>.5?4:.6);best={i}}}continue}if(ME.goo&&i.type!=='stair'&&!SABO.includes(i.type))continue;test(i.type==='stair'?i.sx:i.x,i.type==='stair'?i.sz:i.z,i.type==='table'?3.9:i.type==='stair'||i.type==='exit'?3.4:2.7,i.type==='stair'?-1:.5,i.type==='table'?1.4:0,{i})}
  if(!P.fin&&!ME.goo)for(const k in P.bodies){const b=P.bodies[k];if(b.f===f)test(b.x,b.z,4.2,.3,-1.6,{b})}
  return best}
 function aimText(a){
- if(!a)return null;const c=clock(),k=touch?'':'<kbd>E</kbd>',no=t=>[`<em>${t}</em>`];if(a.b)return [`${k}${esc(a.b.name)}의 시체 신고하기`];const i=a.i,cur=i.f===P.f;
+ if(!a)return null;const c=clock(),k=touch?'':'<kbd>E</kbd>',no=t=>[`<em>${t}</em>`];if(a.i&&SABO.includes(a.i.type)){const i=a.i,n=SN[i.type];return down(i.type)===i.id?[k+n+' 고치기']:ME.dop&&!P.fin&&i.f===P.f?ME.cd.sabo>c?no(cd(ME.cd.sabo,n+' 부수기까지 ','초')):[k+n+' 부수기']:no(n+' 정상')}if(a.b)return [`${k}${esc(a.b.name)}의 시체 신고하기`];const i=a.i,cur=i.f===P.f;
  switch(i.type){
  case 'dev':return !cur||P.devs[i.id]!==0?no(i.n+' 정상'):ME.part===i.k?[k+i.n+' 고치기']:no(`${i.n} 고장: ${PARTS[i.k].n} 필요`);
  case 'box':return !cur?no('빈 상자'):ME.part===i.k?no(`${PARTS[i.k].n} 이미 들고 있음`):[`${k}${PARTS[i.k].n} 챙기기`];
- case 'breaker':return !cur||P.lit?no('차단기 정상'):[k+'차단기 올리기'];
+ case 'breaker':return !cur||P.lit?no('차단기 정상'):down('pow')?no('주 전원기부터 고쳐야 함'):[k+'차단기 올리기'];
  case 'bio':return !cur||P.bio.done>=P.bio.need?no('생체 인증 완료'):!P.lit?no('전원이 필요한 인증기'):ME.scan?no('이미 인증했음'):ME.rest&&!ME.dop?no('아래층에서 인증한 사람은 한 층 쉼'):[k+(ME.dop?'인증하는 척하기 (실패음이 납니다)':'생체 인증하기')];
  case 'stair':return !i.up?no('봉쇄된 계단'):i.f===P.prev?[k+'위층으로 올라가기']:no('셔터가 닫혀 있음');
- case 'vent':return P.fin?null:[k+(ME.duct?`${ro(ROOMS[i.room].n)} 내려가기`:'천장 환풍구로 올라가기')];case 'log':return [k+'기록 읽기'];case 'cctv':return P.lit?[k+'CCTV 보기']:no('전원이 필요한 CCTV');
+ case 'vent':return P.fin?null:[k+(ME.duct?`${ro(ROOMS[i.room].n)} 내려가기`:'천장 환풍구로 올라가기')];case 'log':return [k+'기록 읽기'];case 'cctv':return noCom()?no('통신이 끊긴 CCTV'):P.lit?[k+'CCTV 보기']:no('전원이 필요한 CCTV');
  case 'test':return P.items[i.id]?no('시약을 다 쓴 검사기'):!P.lit||!cur?no('전원이 필요한 검사기'):[k+'점액 검사하기'];
  case 'ext':return P.items[i.id]?null:ME.dop?no('차가워서 만질 수 없음'):ME.ext?no('이미 소화기를 들고 있음'):[k+'냉각 소화기 챙기기'];
  case 'exit':return !P.fin?no('봉쇄된 출구'):ME.dop?no('마지막에 혼자 나갈 문'):P.fin.open>c?no(cd(P.fin.open,'문이 열리기까지 ','초')):[k+'탈출하기'];
- case 'table':return P.fin?null:ME.meets<1?no('비상 회의는 한 번만 열 수 있음'):P.meetCd>c?no(cd(P.meetCd,'비상 회의까지 ','초')):[k+'비상 회의 열기']}}
+ case 'table':return P.fin?null:ME.meets<1?no('비상 회의는 한 번만 열 수 있음'):noCom()?no('통신이 끊겨 회의를 열 수 없음'):P.meetCd>c?no(cd(P.meetCd,'비상 회의까지 ','초')):[k+'비상 회의 열기']}}
 function doAct(){if(P&&!ME.alive)return A.knock();const a=aim,x=aimText(a);if(!a||!x||x[0].includes('<em>'))return;if(a.b)return act({type:'report',to:a.b.id});
  const i=a.i,go=(t,o)=>act({type:t,item:i.id,...o});
+ if(SABO.includes(i.type))return down(i.type)===i.id?playGame({pow:'wire',gas:'valve',steam:'valve',com:'wave',lock:'seq'}[i.type],i.id,()=>go('mend')):playGame('smash',i.id,()=>go('smash'));
  switch(i.type){
  case 'dev':return playGame(['wire','seq','timing'][i.k],i.id,()=>ME.dop?open('fake',{item:i.id}):go('fix'));
  case 'breaker':return playGame('order',i.id,()=>go('power'));case 'bio':return playGame('palm',i.id,()=>go('bio'));case 'exit':return playGame('palm',i.id,()=>go('esc'));
  case 'log':go('log');return open('log',{item:i.id});case 'cctv':return open('cctv',{item:i.id});case 'test':return open('test',{item:i.id});
  case 'table':return go('meeting');default:return go(i.type)}}
-function doPower(type){if(!inGame()||ME.duct||!ME.alive||P.meet||panel||ME.goo&&type==='kill')return;const spray=!ME.dop&&ME.ext&&P.fin;if(!spray&&(!ME.dop||ME.cd.kill>clock()))return;let t=null,bd=spray?6:3.3;const fx=-Math.sin(me.yaw),fz=-Math.cos(me.yaw);
+function doPower(type){if(!inGame()||ME.duct||!ME.alive||P.meet||panel||ME.goo&&type==='kill')return;const spray=!ME.dop&&ME.ext&&P.fin;if(!spray&&(!ME.dop||ME.cd.kill>clock()))return;if(ME.dop&&P.fin)return type==='kill'&&!(ME.stun>clock())?act({type:'pounce',yaw:me.yaw}):null;let t=null,bd=spray?6:3.3;const fx=-Math.sin(me.yaw),fz=-Math.cos(me.yaw);
  for(const p of P.players){const a=ag.get(p.sid);if(!a||!p.v||p.d||ME.mates.includes(p.sid))continue;const dx=a.g.position.x-me.x,dz=a.g.position.z-me.z,d=Math.hypot(dx,dz);if(d<bd&&(dx*fx+dz*fz)/(d||1)>.4){bd=d;t=p}}
  t?act({type:spray?'spray':type,to:t.sid}):feed('바로 앞에 사람이 있어야 합니다.','me bad',2200)}
 
@@ -295,20 +308,22 @@ function baseMap(f){if(bases[f])return bases[f];const s=MK,F=FLOORS[f],b=bases[f
  for(const i of FI[f])if(i.type==='stair'){const [a,c]=i.shaft;g.fillStyle='#a5532a';g.fillRect((a-ox)*s,(c-oy)*s,60,60);g.fillStyle='#fff';g.font='700 22px "IBM Plex Sans KR","Malgun Gothic",sans-serif';g.textAlign='center';g.fillText(i.up?'위로':'아래',(a-ox)*s+30,(c-oy)*s+38)}return b}
 // 도플갱어에게만 보이는 환풍구 통로
 const ducts={};function ductMap(f){if(ducts[f])return ducts[f];const s=MK,F=FLOORS[f],[ox,oy]=org(f),b=ducts[f]=document.createElement('canvas');b.width=F.w*s;b.height=F.h*s;const g=b.getContext('2d');g.strokeStyle='rgba(230,150,60,.8)';g.lineWidth=7;g.lineCap='round';g.beginPath();for(let y=0;y<F.h;y++)for(let x=0;x<F.w;x++){const m=DUCT[(y+oy)*GW+x+ox],X=(x+.5)*s,Y=(y+.5)*s;if(m&2){g.moveTo(X,Y);g.lineTo(X,Y+s)}if(m&8){g.moveTo(X,Y);g.lineTo(X+s,Y)}}g.stroke();for(const i of FI[f])if(i.type==='vent'){const X=(i.cx-ox+.5)*s,Y=(i.cy-oy+.5)*s;g.fillStyle='#0b0f10';g.fillRect(X-13,Y-13,26,26);g.fillStyle='#ffb04a';g.fillRect(X-10,Y-10,20,20);g.fillStyle='#0b0f10';for(const d of [-6,-1,4])g.fillRect(X-10,Y+d,20,2.5)}return b}
-function dots(c,f,k,ox,oz){for(const i of FI[f]){const x=(i.x-ox)*k,y=(i.z-oz)*k;if(i.type==='box'&&f===P.f){c.fillStyle=PARTS[i.k].c;c.strokeStyle='#0b0f10';c.lineWidth=2.5;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()}if(i.type==='dev'&&P.devs[i.id]===0){c.fillStyle='#d0402f';c.fillRect(x-10,y-10,20,20);c.fillStyle=PARTS[i.k].c;c.fillRect(x-4,y-4,8,8)}}}
-function drawMap(c,cctv){const f=cctv?P.f:myF(),[a,b]=org(f),k=MK/CW,ox=a*CW,oz=b*CW,W=FLOORS[f].w*MK,Hh=FLOORS[f].h*MK;if(c.canvas.width!==W||c.canvas.height!==Hh){c.canvas.width=W;c.canvas.height=Hh}c.drawImage(baseMap(f),0,0);
+function dots(c,f,k,ox,oz){for(const i of FI[f]){const x=(i.x-ox)*k,y=(i.z-oz)*k;if(i.type==='box'&&f===P.f){c.fillStyle=PARTS[i.k].c;c.strokeStyle='#0b0f10';c.lineWidth=2.5;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()}if(i.type==='dev'&&P.devs[i.id]===0){c.fillStyle='#d0402f';c.fillRect(x-10,y-10,20,20);c.fillStyle=PARTS[i.k].c;c.fillRect(x-4,y-4,8,8)}const S=SABO.includes(i.type),b=S&&down(i.type)===i.id;if(b||S&&ME.dop&&!P.fin&&f===P.f){const r=b?14+Math.sin(performance.now()/150)*3:9;c.fillStyle=b?'#ff5a3c':'#ff9a3a';c.strokeStyle='#0b0f10';c.lineWidth=2.5;c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);c.closePath();c.fill();c.stroke()}}}
+// 통신 두절: 지직거리는 화면
+function noise(g,W,Hh,t){g.setTransform(1,0,0,1,0,0);g.fillStyle='#0a0e0f';g.fillRect(0,0,W,Hh);for(let i=0;i<220;i++){g.fillStyle=`rgba(170,190,185,${Math.random()*.3})`;g.fillRect(Math.random()*W,Math.random()*Hh,2+Math.random()*W*.08,1+Hh*.006)}g.fillStyle='#d0402f';g.font=`700 ${t}px "IBM Plex Sans KR",sans-serif`;g.textAlign='center';g.fillText('신호 없음',W/2,Hh/2)}
+function drawMap(c,cctv){const f=cctv?P.f:myF(),[a,b]=org(f),k=MK/CW,ox=a*CW,oz=b*CW,W=FLOORS[f].w*MK,Hh=FLOORS[f].h*MK;if(c.canvas.width!==W||c.canvas.height!==Hh){c.canvas.width=W;c.canvas.height=Hh}if(noCom())return noise(c,W,Hh,54);c.drawImage(baseMap(f),0,0);
  if(cctv){if(!P.lit){c.fillStyle='rgba(4,6,7,.93)';c.fillRect(0,0,W,Hh);c.fillStyle='#d0402f';c.font='700 44px "IBM Plex Sans KR",sans-serif';c.textAlign='center';c.fillText('신호 없음: 정전',W/2,Hh/2);return}
   for(const p of P.players){const q=p.sid===mySid?me:ag.get(p.sid);if(!q||!p.v||p.s||p.d||!p.on||floorAt(q.x,q.z)!==f)continue;c.fillStyle='#d0402f';c.beginPath();c.arc((q.x-ox)*k,(q.z-oz)*k,10,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=3;c.stroke()}return}
  if(ME.dop&&!P.fin)c.drawImage(ductMap(f),0,0);dots(c,f,k,ox,oz);if(todo?.i&&todo.i.f===f){c.strokeStyle='#e8b860';c.lineWidth=5;c.beginPath();c.arc((todo.i.x-ox)*k,(todo.i.z-oz)*k,20+Math.sin(performance.now()/200)*3,0,7);c.stroke()}
  c.save();c.translate((me.x-ox)*k,(me.z-oz)*k);c.rotate(-me.yaw);c.fillStyle='#d0402f';c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(0,-20);c.lineTo(13,13);c.lineTo(0,6);c.lineTo(-13,13);c.closePath();c.fill();c.stroke();c.restore()}
-function padMap(){const g=world.padCtx,f=myF(),[a,b]=org(f),k=MK/CW,z=.62;g.setTransform(1,0,0,1,0,0);g.fillStyle='#0b0f10';g.fillRect(0,0,200,250);g.translate(100,150);g.rotate(me.yaw);g.scale(z,z);g.drawImage(baseMap(f),(a*CW-me.x)*k,(b*CW-me.z)*k);if(ME.dop&&!P.fin)g.drawImage(ductMap(f),(a*CW-me.x)*k,(b*CW-me.z)*k);dots(g,f,k,me.x,me.z);
+function padMap(){const g=world.padCtx,f=myF(),[a,b]=org(f),k=MK/CW,z=.62;if(noCom()){noise(g,200,250,26);world.padTex.needsUpdate=true;return}g.setTransform(1,0,0,1,0,0);g.fillStyle='#0b0f10';g.fillRect(0,0,200,250);g.translate(100,150);g.rotate(me.yaw);g.scale(z,z);g.drawImage(baseMap(f),(a*CW-me.x)*k,(b*CW-me.z)*k);if(ME.dop&&!P.fin)g.drawImage(ductMap(f),(a*CW-me.x)*k,(b*CW-me.z)*k);dots(g,f,k,me.x,me.z);
  if(todo?.i&&todo.i.f===f){g.strokeStyle='#e8b860';g.lineWidth=7;g.beginPath();g.arc((todo.i.x-me.x)*k,(todo.i.z-me.z)*k,17,0,7);g.stroke()}
  g.setTransform(1,0,0,1,100,150);g.fillStyle='#d0402f';g.strokeStyle='#fff';g.lineWidth=2.5;g.beginPath();g.moveTo(0,-13);g.lineTo(9,9);g.lineTo(-9,9);g.closePath();g.fill();g.stroke();world.padTex.needsUpdate=true}
 
 /* ---------- 매 프레임 ---------- */
 let last=performance.now(),posAt=0,uiAt=0,bob=0,stepAcc=0,camY=1.62,view=0,heartAt=0,creakAt=0;const tags={},v3=new THREE.Vector3();
 let posKey='';
-function sendPos(force){const n=performance.now();if(!net||!P||(!force&&n-posAt<95))return;const d=[+me.x.toFixed(2),+me.z.toFixed(2),+me.yaw.toFixed(2),me.mv?1:0,me.tpn],k=d.join();if(!force&&k===posKey&&n-posAt<900)return;posAt=n;posKey=k;if(isHost)hostPos(d);net.send({t:'p',d})}
+function sendPos(force){const n=performance.now();if(!net||!P||(!force&&n-posAt<95))return;const d=[+me.x.toFixed(2),+me.z.toFixed(2),+me.yaw.toFixed(2),me.mv|0,me.tpn],k=d.join();if(!force&&k===posKey&&n-posAt<900)return;posAt=n;posKey=k;if(isHost)hostPos(d);net.send({t:'p',d})}
 // 회의 자리: 양옆 사람까지 모두 한 화면에 들어오도록 맞은편으로 모아 앉힌다
 let seatK=1;const seatFit=()=>{const w=innerWidth,h=innerHeight,m=$('#meet'),t=Math.tan(43*Math.PI/180)*(view===2?w/h:(w-m.offsetWidth)/h)*.88,my=ME.alive&&!ME.goo?ME.tp.yaw:0,c=hallC(P.f);let far=.1;for(const [sid,a] of ag)if(a.v&&!a.s)far=Math.max(far,Math.abs(wrap(Math.atan2(a.x-c.x,a.z-c.z)-my-Math.PI)));let f=2.2;while(f>.5&&5.3*Math.sin(f)/(6.6+5*Math.cos(f))>t)f-=.05;seatK=Math.min(1,f/far)};
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),seatAt=a=>{const c=hallC(P.f),my=ME.alive&&!ME.goo?ME.tp.yaw:0,q=my+Math.PI+wrap(Math.atan2(a.x-c.x,a.z-c.z)-my-Math.PI)*seatK;let r=5;while(r>3&&blockedAt(c.x+Math.sin(q)*r,c.z+Math.cos(q)*r))r-=.2;return {x:c.x+Math.sin(q)*r,z:c.z+Math.cos(q)*r,yaw:q}};
@@ -317,24 +332,36 @@ function loop(t){
  requestAnimationFrame(loop);const dt=Math.min(.06,(t-last)/1000);last=t;const game=P&&screen==='game';
  if(game){
   const c=clock(),gh=!ME.alive,hold=ME.stun>c;let f=0,s=0;
-  if(!P.meet&&!hold&&!panel&&!chatting){f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-stick.y;s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+stick.x}
-  const l=Math.hypot(f,s);me.mv=l>.1;
-  if(me.mv){const v=(gh?6:ME.duct?6.6:P.fin&&ME.dop?4.6:4)*(keys.ShiftLeft?.45:1)*Math.min(1,l)*dt/l,sn=Math.sin(me.yaw),cs=Math.cos(me.yaw),ox=me.x,oz=me.z,dx=(-sn*f+cs*s)*v,dz=(-cs*f-sn*s)*v;
-   if(gh){const [a,b]=org(P.f);me.x=clamp(me.x+dx,(a+2)*CW,(a+FLOORS[P.f].w-2)*CW);me.z=clamp(me.z+dz,(b+1)*CW,(b+FLOORS[P.f].h-1)*CW)}else if(ME.duct)slideDuct(me,dx,dz);else slide(me,dx,dz);const m=Math.hypot(me.x-ox,me.z-oz);if(!gh)bob+=m;stepAcc+=m;if(stepAcc>1.75){stepAcc=0;if(ME.duct&&!gh)sfx.duct(.7);else if(!keys.ShiftLeft&&!gh)sfx.step(.8)}}
+  if(!P.meet&&!hold&&!panel&&!chatting&&!leap&&!bitten){f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-stick.y;s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+stick.x}
+  // 기본은 걷기, Shift를 누르거나 동그라미를 끝까지 밀면 뛴다
+  const l=Math.hypot(f,s),sl=Math.hypot(stick.x,stick.y),run=keys.ShiftLeft||keys.ShiftRight||sl>.93;me.mv=l>.1?run?2:1:panel?.k==='game'?panel.g==='smash'?4:3:0;$('#stick').classList.toggle('run',sl>.93);
+  if(l>.1){const v=(gh?6:ME.duct?6.6:P.fin&&ME.dop?4.6:4)*(run||gh?1:.45)*Math.min(1,run?1:l*1.15)*dt/l,sn=Math.sin(me.yaw),cs=Math.cos(me.yaw),ox=me.x,oz=me.z,dx=(-sn*f+cs*s)*v,dz=(-cs*f-sn*s)*v;
+   if(gh){const [a,b]=org(P.f);me.x=clamp(me.x+dx,(a+2)*CW,(a+FLOORS[P.f].w-2)*CW);me.z=clamp(me.z+dz,(b+1)*CW,(b+FLOORS[P.f].h-1)*CW)}else if(ME.duct)slideDuct(me,dx,dz);else slide(me,dx,dz);const m=Math.hypot(me.x-ox,me.z-oz);if(!gh)bob+=m;stepAcc+=m;if(stepAcc>(run?1.75:1.05)){stepAcc=0;if(ME.duct&&!gh)sfx.duct(run?.7:.3);else if(!gh)sfx.step(run?.85:.3)}}
+  // 덮치는 동안에는 몸이 앞으로 날아간다
+  if(leap&&!leap.bite){const e=(performance.now()-leap.at)*(P.speed||1);if(!ME.alive||e>1700||ME.ice)leap=null;else if(!hold){const v=leapAt(e)-(leap.d||0);leap.d=(leap.d||0)+v;if(v)slide(me,-Math.sin(leap.yaw)*v,-Math.cos(leap.yaw)*v);if(e>LEAP.wind&&e<LEAP.wind+LEAP.air)me.mv=2}}
+  if(leap?.bite&&(performance.now()-leap.at)*(P.speed||1)>LEAP.bite)leap=null;
   if(gh&&myF()!==P.f){const h=hallC(P.f);me.x=h.x;me.z=h.z+3}
   sendPos();world.setFloor(P.meet?P.f:myF());
   {const w=innerWidth,h=innerHeight,k=P.meet?(w<=620&&h>w?2:1):0;if(k!==view){view=k;world.cam.fov=k?86:w<h?86:72;world.cam.updateProjectionMatrix();if(!k)world.cam.clearViewOffset();else world.cam.setViewOffset(w,h,k===1?$('#meet').offsetWidth/2:0,k===2?h*.33:0,w,h)}world.holo.visible=!k}
   const eye=gh?2.3:ME.duct?DUCT_EYE:P.fin&&ME.dop?2.15:ME.goo?.8:1.62;camY+=(eye-camY)*Math.min(1,dt*5);
   if(P.meet){const h=hallC(P.f),st=ME.alive&&!ME.goo,y=st?ME.tp.yaw:0,b=st?6.6:7.2;world.cam.position.set(h.x+Math.sin(y)*b,1.85,h.z+Math.cos(y)*b);if(!st){me.yaw=0;me.pitch=-.05}}else world.cam.position.set(me.x,camY+Math.sin(bob*3.6)*.028,me.z);world.cam.rotation.set(me.pitch,me.yaw,0);
+  if(!P.meet){const n=performance.now(),C=world.cam,k=P.speed||1;
+   if(leap){const e=(n-leap.at)*k/1000;if(leap.bite){const w=Math.min(1,e*6)*(1-clamp((e-1.6)*5,0,1)),j=Math.max(0,Math.sin(e*10.4))*w;C.position.y+=(-1.0-.12*j)*w+.1*clamp((e-1.6)*4,0,1);C.rotation.x+=(-.95-.18*j)*w+.3*clamp((e-1.65)*5,0,1)*(1-clamp((e-2.2)*4,0,1));C.rotation.z=Math.sin(e*31)*.07*w;C.rotation.y=leap.yaw+Math.sin(e*31)*.05*w;me.yaw=leap.yaw}
+    else{const w=clamp(e/.2,0,1),a=clamp((e-.3)/.15,0,1),o=1-clamp((e-1.1)/.5,0,1);C.position.y+=(-.65*w*(1-a)+(Math.sin(clamp((e-.33)/.54,0,1)*Math.PI)*.35-.35)*a)*o;C.rotation.x+=(.12*w*(1-a)-.1*a)*o;C.fov=(innerWidth<innerHeight?86:72)+16*a*o;C.updateProjectionMatrix();view=-1}}
+   // 잡아먹히는 사람의 눈: 뒤로 넘어가 덮친 괴물의 입을 올려다본다
+   if(bitten){const e=(n-bitten.at)*k/1000,q=ag.get(bitten.by);if(e*1000>LEAP.bite||!q)bitten=null;else{const w=clamp(e/.28,0,1),G=q.g.position,dx=me.x-G.x,dz=me.z-G.z,yw=Math.atan2(dx,dz),sh=Math.sin(e*37)*.045+Math.sin(e*23)*.03;C.position.set(me.x+dx*.35*w,1.62-(1.62-.3)*w*w,me.z+dz*.35*w);C.rotation.set((e<1.6?.62:.8)*w+sh,yw+sh*.8,.16*w+sh)}}
+   $('#fx').classList.toggle('blood',!!bitten);document.body.classList.toggle('bitten',!!bitten);const mb=world.bk[mySid];if(mb)mb.visible=!bitten}
+  const own=leap&&ME.alive&&!P.meet&&P.fin;if(own){if(!selfM){selfM=makeMonster();selfM.rotation.order='YXZ';world.s.add(selfM);selfM.userData.J.H.scale.setScalar(.001)}const e=(performance.now()-leap.at)*(P.speed||1)/1000,B=leap.bite?-.12:-.3;selfM.position.set(me.x-Math.sin(leap.yaw)*B,leap.bite?-.1:0,me.z-Math.cos(leap.yaw)*B);selfM.rotation.y=leap.yaw;world.shade(selfM);animAgent(selfM,dt,0,0,false,{k:leap.bite?'bite':'pounce',t:e})}else if(selfM){freeAgent(selfM);selfM=null}
   world.pad.visible=!P.meet&&!gh&&!ME.duct&&!touch&&!(P.fin&&ME.dop)&&!ME.goo;world.pad.position.y=-.29+Math.sin(bob*1.8)*.008-(panel?.2:0);world.pad.position.x=innerWidth<innerHeight?.17:.34;
   // 마지막 추격에서는 도플갱어가 가까울수록 심장이 빨리 뛴다
   if(P.fin&&!ME.dop&&!gh){let d=99;for(const p of P.players)if(p.m){const a=ag.get(p.sid);if(a)d=Math.min(d,Math.hypot(a.x-me.x,a.z-me.z))}if(d<26&&t>heartAt){heartAt=t+clamp(d*45,330,1100);sfx.heart(clamp(1.3-d/26,.2,1))}}
   if(!P.fin&&!P.meet&&t>creakAt){if(creakAt)sfx.creak();creakAt=t+9000+Math.random()*16000}
  }else{if(view){view=0;world.holo.visible=true;world.cam.clearViewOffset();world.resize()}world.setFloor(0);world.duct=false;world.eye=false;world.noTorch=false;const a=t/16000,L2=screen==='lobby'||screen==='result';world.pad.visible=false;world.cam.position.set(L2?H0.x+3.2:H0.x+Math.sin(a)*4.6,L2?1.75:1.9,L2?H0.z+5.4:H0.z+Math.cos(a)*4.6);world.cam.lookAt(L2?H0.x+1.4:H0.x-Math.sin(a)*2,1.25,L2?H0.z:H0.z-Math.cos(a)*2)}
  const mf=game?P.meet?P.f:myF():0,mtg=game&&P.meet&&view>0;if(mtg)seatFit();
- for(const [sid,a] of ag){const g=a.g,k=1-Math.exp(-dt*11);g.visible=screen!=='home'&&seeable(sid,a)&&(!game||floorAt(a.x,a.z)===mf);const T=mtg&&a.v?seatAt(a):a,dx=T.x-g.position.x,dz=T.z-g.position.z;g.position.x+=dx*k;g.position.z+=dz*k;g.position.y=game&&a.d?DUCT_EYE-.62:game&&!a.v?.35:0;let dy=T.yaw-g.rotation.y;g.rotation.y+=Math.atan2(Math.sin(dy),Math.cos(dy))*k;const still=!game||!!P.meet;animAgent(g,dt,!still&&(a.mv||Math.hypot(dx,dz)>.35),g.userData.monster?a.ice:0,still);world.shade(g);
-  if(a.mv&&game&&!P.meet&&a.v&&!a.d&&g.visible){a.st=(a.st||0)+dt;if(a.st>.44){a.st=0;const d=Math.hypot(a.x-me.x,a.z-me.z);if(d<13)sfx.step(.6*(1-d/13)*(a.k==='m'?1.8:1))}}}
- world.frame(dt,game?(!P.lit||!!P.fin)&&!P.meet:screen==='home',!!P?.fin&&game,flick-t);
+ for(const [sid,a] of ag){const g=a.g,k=1-Math.exp(-dt*11);g.visible=screen!=='home'&&seeable(sid,a)&&(!game||floorAt(a.x,a.z)===mf);const T=mtg&&a.v?seatAt(a):a,dx=T.x-g.position.x,dz=T.z-g.position.z;g.position.x+=dx*k;g.position.z+=dz*k;g.position.y=game&&a.d?DUCT_EYE-.62:game&&!a.v?.35:0;let dy=T.yaw-g.rotation.y;g.rotation.y+=Math.atan2(Math.sin(dy),Math.cos(dy))*k;const still=!game||!!P.meet;animAgent(g,dt,still?0:a.mv||(Math.hypot(dx,dz)>.35?1:0),g.userData.monster?a.ice:0,still,actOf(a));world.shade(g);
+  if((a.mv===1||a.mv===2)&&game&&!P.meet&&a.v&&!a.d&&g.visible){a.st=(a.st||0)+dt;const r=a.mv>1,D=r?14:7;if(a.st>(r?.42:.58)){a.st=0;const d=Math.hypot(a.x-me.x,a.z-me.z);if(d<D)sfx.step((r?.65:.32)*(1-d/D)*(a.k==='m'?1.8:1))}}}
+ const fog=game&&!P.meet&&ME.alive?inFog('steam')?'steam':inFog('gas')?'gas':null:null;if(game)choke(t,dt,fog);
+ world.frame(dt,game?(!P.lit||!!P.fin)&&!P.meet:screen==='home',!!P?.fin&&game,flick-t,fog);
  drawTags(t);
  if(game){
   aim=findAim();const x=aimText(aim);html('#prompt',touch?'':x?x.map(y=>`<div>${y}</div>`).join(''):locked()||panel||chatting?'':'<div><em>화면을 누르면 마우스로 둘러볼 수 있습니다</em></div>');$('#cross').style.opacity=panel?0:aim?1:.55;
@@ -342,17 +369,22 @@ function loop(t){
   if(panel&&(panel.k==='map'||panel.k==='cctv')){const c=$('#panel canvas');if(c)drawMap(c.getContext('2d'),panel.k==='cctv')}
   if(t-uiAt>200){uiAt=t;padMap();world.setState(P,clock());hud();if(panel&&!['game','role','fake'].includes(panel.k))drawPanel();drawChat();voiceMix();for(const e of $$('[data-exp]')){const r=+e.dataset.exp-clock();const w=e.dataset.f?fmt(r):e.textContent.replace(/\d+/,Math.max(0,Math.ceil(r/1000)));if(e.textContent!==w)e.textContent=w}const m=$('[data-meet]');if(m&&P.meet)m.textContent=fmt(P.meet.end-performance.now())}}
  marker()}
+// 독가스를 마신 시간: 방장이 보낸 값에서 이어서 센다
+let choked=0,leakAt=0;
+function choke(t,dt,fog){const on=ME.alive&&!P.meet&&inFog('gas')&&!ME.goo,G=(ME.gas||0)+(on?1:-.6)*(P.run?(performance.now()-recvAt)*(P.speed||1):0),v=ME.alive&&!P.meet?clamp(G,0,CHOKE):0,e=$('#air');choked=v;
+ const o=v>300||on?.28+(ME.dop?.2:.72)*v/CHOKE:0;if(Math.abs(o-(e._o??-1))>.02){e._o=o;e.style.opacity=o.toFixed(2)}e.classList.toggle('on',on);if(on){const s=ME.dop?'독가스입니다. 당신은 죽지 않지만, 오래 버티면 의심받습니다.':`독가스! ${Math.max(0,Math.ceil((CHOKE-v)/1000))}초 안에 벗어나세요`,p=e.firstChild;if(p.textContent!==s)p.textContent=s}
+ if(t>leakAt&&!P.meet){leakAt=t+950;for(const k of ['gas','steam']){const id=down(k);if(!id)continue;const d=Math.hypot(ITEM[id].x-me.x,ITEM[id].z-me.z);if(d<15)sfx.leak((1-d/15)*(k==='gas'?.7:1))}}}
 function project(x,y,z){v3.set(x,y,z).project(world.cam);return {x:(v3.x+1)/2*innerWidth,y:(1-v3.y)/2*innerHeight,f:v3.z<1}}
 function drawTags(t){
  const game=screen==='game',box=$('#tags'),mt=!!P?.meet;
  for(const [sid,a] of ag){let e=tags[sid];const p=pl(sid),b=bubbles[sid],d=Math.hypot(a.g.position.x-world.cam.position.x,a.g.position.z-world.cam.position.z),nm=p?p.name:a.name,gh=game&&!ME.alive;
   const base=a.g.visible&&!world.duct&&a.k!=='m'&&a.k!=='g'&&!a.d&&(screen==='lobby'||game),sight=game&&(gh||los(me.x,me.z,a.g.position.x,a.g.position.z));
-  let vis=base&&(screen==='lobby'&&ag.size<=10||mt||(sight&&d<(P?.lit||gh?10:4.5)));const say=b&&b.until>t&&(!mt||sid===lastSay)&&(vis||(base&&d<14&&sight));vis=vis||say;
+  let vis=base&&(screen==='lobby'&&ag.size<=10||mt||(sight&&d<(gh?10:down('steam')&&(inFog('steam')||inCloud(down('steam'),'steam',clock()-P.sab[down('steam')],a.x,a.z))?2.6:P?.lit?10:3.4)));const say=b&&b.until>t&&(!mt||sid===lastSay)&&(vis||(base&&d<14&&sight));vis=vis||say;
   let q;if(vis){q=project(a.g.position.x,2.12+a.g.position.y,a.g.position.z);vis=q.f}
   if(!vis){if(e)e.style.display='none';continue}
   if(!e){e=tags[sid]=document.createElement('div');e.className='tag';box.append(e)}
   const mate=game&&ME.mates.includes(sid);html(e,`${say?`<p>${esc(b.t)}</p>`:''}<span${mate?' style="color:#ff9d8c"':''}>${esc(nm)}</span>${mt&&P.meet.stage==='vote'&&P.meet.voted.includes(sid)?'<small>투표함</small>':mate?'<small>도플갱어</small>':game&&!a.v?'<small>유령</small>':''}`);e.style.display='';e.style.transform=`translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-100%)`;e.style.fontSize=d>7?'12px':'14px'}}
-function marker(){const m=$('#mark'),i=todo?.i;if(!P||screen!=='game'||!i||P.meet||panel||!ME.alive||i.f!==myF()||Math.hypot(i.x-me.x,i.z-me.z)<2.6){m.style.display='none';return}
+function marker(){const m=$('#mark'),i=todo?.i;if(!P||noCom()||screen!=='game'||!i||P.meet||panel||!ME.alive||i.f!==myF()||Math.hypot(i.x-me.x,i.z-me.z)<2.6){m.style.display='none';return}
  const q=project(i.x,1.7,i.z);let x=q.x,y=q.y;const w=innerWidth,h=innerHeight;if(!q.f){x=w-x;y=h*.8}const mx=Math.max(w*.08,54),top=h*.24,bot=h*(touch?.52:.72);if(!q.f)x=x<w/2?mx:w-mx;x=clamp(x,mx,w-mx);y=clamp(y,top,bot);m.style.display='block';m.style.transform=`translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`;const s=(i.type==='stair'?'계단':i.type==='exit'?'출구':ROOMS[i.room].n)+' '+Math.round(Math.hypot(i.x-me.x,i.z-me.z))+'m',e=m.lastElementChild;if(e.textContent!==s)e.textContent=s}
 
 /* ---------- 시작 ---------- */
@@ -360,6 +392,6 @@ function marker(){const m=$('#mark'),i=todo?.i;if(!P||screen!=='game'||!i||P.mee
  render();$('#screen').classList.add('on');
  const txt=''+ROOMS.map(r=>r.n).join('')+PARTS.map(p=>p.n).join('')+'상자배전반제어장치펌프생체인증전원차단기기록점액검사기냉각소화기출구위층계단내려가는CCTV로아래1';
  try{await Promise.race([document.fonts.load('700 40px "IBM Plex Sans KR"',txt),new Promise(r=>setTimeout(r,2500))])}catch(e){}
- try{world=new World(cv)}catch(e){console.error(e);html('#screen','<div class="home"><div><h1>3D를 켤 수 없어요</h1><p class="sub">이 브라우저에서 3D 그래픽이 꺼져 있습니다. 최신 크롬이나 엣지, 사파리로 열어 주세요.</p></div></div>');return}
- if(DEV)window.__np={ROOMS,HOST,hostAct,ITEM,me,ag,act,open,A,world,get P(){return P},get ME(){return ME},get todo(){return todo},get L(){return L},floorAt,hallC,FI,get net(){return net},get aim(){return aim},get panel(){return panel}};
+ try{world=new World(cv);world.onSpark=d=>sfx.zap(clamp(1-d/14,0,1))}catch(e){console.error(e);html('#screen','<div class="home"><div><h1>3D를 켤 수 없어요</h1><p class="sub">이 브라우저에서 3D 그래픽이 꺼져 있습니다. 최신 크롬이나 엣지, 사파리로 열어 주세요.</p></div></div>');return}
+ if(DEV)window.__np={mk:{animBody,makeAgent,makeMonster,makeSlime,animAgent,makeBody},ROOMS,HOST,hostAct,ITEM,me,ag,act,open,A,world,get P(){return P},get ME(){return ME},get todo(){return todo},get L(){return L},floorAt,hallC,FI,get net(){return net},get aim(){return aim},get panel(){return panel}};
  document.body.dataset.ready=1;requestAnimationFrame(loop)})();

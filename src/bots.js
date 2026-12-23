@@ -1,7 +1,7 @@
 // 봇: 부품을 나르고 고치며 올라간다. 도플갱어 봇은 돕는 척하다 혼자 있는 사람을 노린다.
 // 실력 1 초급: 느낌대로 말하고 투표한다. 2 중급: 본 것을 기억해 의심을 쌓는다. 3 고급: 거짓말을 가려내고, 뭉쳐 다니고, 알리바이를 만든다.
-import {HOST,act,say,free,dist,onF,alive,humans} from './host.js';
-import {ITEM,FI,FLOORS,ROOMS,findPath,los,slide,roomName,randomSpot,near,hallC,ductPath} from './map.js';
+import {HOST,act,say,free,dist,onF,alive,humans,see as los,broken,cloudAt} from './host.js';
+import {ITEM,FI,FLOORS,ROOMS,SABO,findPath,barred,slide,roomName,randomSpot,near,hallC,ductPath} from './map.js';
 import {SPEED,rnd,pick,shuffle,josa} from './data.js';
 const lv=()=>HOST.G.lv||1;
 const K=[,{idle:.2,didle:.35,kill:.7,far:30,fix:8,fr:4,see:10,lone:12},{idle:.12,didle:.25,kill:.85,far:44,fix:7,fr:3,see:11,lone:15},{idle:.06,didle:.18,kill:.95,far:70,fix:6,fr:3,see:12,lone:18}],k=()=>K[lv()];
@@ -15,32 +15,40 @@ export const botSee={
  fix(G,p,I){watch(p,q=>(q.ai.fx=q.ai.fx||{})[I.id]=p.look.ci)},
  bio(G,p,ok){watch(p,q=>sus(q,p.look.ci,ok?-2:.9,ok?'':'bio'))},
  rig(G,id){for(const q of alive())if(q.bot&&q.ai.fx?.[id]!=null){sus(q,q.ai.fx[id],1.7,'rig');q.ai.fx[id]=null}},
+ // 가스를 끝까지 마시고도 쓰러지지 않는 사람을 본다
+ breath(G,p){watch(p,q=>sus(q,p.look.ci,1.6,'gas'))},
  duct(G,p){if(G.lv<3)return;for(const q of alive())if(q.bot&&!q.dop&&dist(q,p)<8&&!(q.ai.noise>G.clock)&&Math.random()<.35){q.ai.noise=G.clock+25000;say(q,pick(['천장에서 소리가 나요. 뭉쳐요!','위에서 뭔가 기어가고 있어요.','환풍구에서 소리 들렸죠?']));buddy(G,q)}}};
 // 의심스럽지 않은 가장 가까운 사람 곁으로 간다
 function buddy(G,b){const F=onF(b),t=alive().filter(x=>x!==b&&!x.goo&&!x.duct&&onF(x)===F&&(b.ai.sus?.[x.look.ci]||0)<1).sort((x,y)=>dist(b,x)-dist(b,y))[0];if(!t)return false;b.ai.bt=G.clock+14000;go(b,t.x,t.z,{to:t.sid,left:9});return true}
 function go(b,x,z,goal){b.ai.path=(b.duct?ductPath:findPath)(b.x,b.z,x,z)||[];b.ai.goal=goal}
 const goI=(b,i,goal)=>i.type==='vent'?go(b,i.x,i.z,{item:i.id,...goal}):go(b,i.sx+(Math.random()-.5)*.5,i.sz+(Math.random()-.5)*.3,{item:i.id,...goal});
 const face=(b,x,z)=>{b.yaw=Math.atan2(-(x-b.x),-(z-b.z))};
-const busy=(G,b,sec,f)=>{b.ai.busy=G.clock+sec*1000;b.ai.after=f};
+const canCall=(G,b)=>b.meets&&G.meetCd<G.clock&&!broken('com')&&!b.ai.goal?.call;
+const busy=(G,b,sec,f,mv=0)=>{b.ai.busy=G.clock+sec*1000;b.ai.after=f;b.ai.mv=mv}; // mv 3: 두 손으로 작업, 4: 내리치기
 // 사람이 다 죽으면 출구를 열 수 없으므로, 도플갱어 봇은 몇 명을 꼭 살려 둔다
 const keep=G=>G.N<6?1:G.N<9?(G.fi>2?1:2):G.fi>3?3:4;
 export function tickBots(G,dt){for(const b of alive()){if(!b.bot)continue;const a=b.ai;b.mv=0;if(b.stun>G.clock)continue;
  if(b.may&&a.morph!=null&&!(lv()>1&&a.morph&&seenAt({f:onF(b),x:b.x,z:b.z}))){if(a.morph)act(b.sid,{type:'morph',yes:true});a.morph=null;b.may=null}
  if(a.unm&&a.unm<G.clock&&!G.fin){a.unm=0;const to=b.look.ci===b.own.ci?b.form:b.own;if(to&&G.roster.find(r=>r.ci===to.ci).st==='ok'&&!humans().some(h=>onF(h)===onF(b)&&dist(h,b)<14&&los(h.x,h.z,b.x,b.z)))act(b.sid,{type:'form'})}
- if(G.fin)a.busy=0;else if(a.busy>G.clock)continue;
+ if(!G.fin&&b.inGas&&flee(G,b)){}
+ if(b.leap)continue;if(G.fin&&b.dop&&b.cd.kill<=G.clock){const t=humans().filter(x=>dist(b,x)<4.6&&los(b.x,b.z,x.x,x.z)).sort((x,y)=>dist(b,x)-dist(b,y))[0];if(t){const m=t.mv?Math.min(1,dist(b,t)/5)*.8:0;face(b,t.x-Math.sin(t.yaw)*m,t.z-Math.cos(t.yaw)*m);act(b.sid,{type:'pounce',yaw:b.yaw});continue}}
+ if(G.fin)a.busy=0;else if(a.busy>G.clock){b.mv=a.mv||0;continue}
  if(a.after&&!G.fin){const f=a.after;a.after=null;f();if(G.meet||G.result)return;continue}
  if(!b.dop&&!G.fin)look(G,b);if(G.meet||G.result)return;
  const g=a.goal;if(g?.to){const t=G.P[g.to];if(!t?.alive||onF(t)!==onF(b)){a.goal=null;a.path=null}else if(dist(b,t)<2.6&&los(b.x,b.z,t.x,t.z))a.path=[];else if((a.re=(a.re||0)-dt)<0){a.re=.9;if((g.left=(g.left??(G.fin?60:16))-.9)<0){a.goal=null;a.path=null}else go(b,t.x,t.z,g)}}
  if(a.path?.length){walk(G,b,dt);continue}
  if(a.goal){const h=a.goal;a.goal=null;arrive(G,b,h);if(G.meet||G.result)return;continue}
  think(G,b);if(G.meet||G.result)return}}
-function walk(G,b,dt){const p=b.ai.path;let step=(b.duct?5.6:G.fin?b.dop?4.5:4:3.4)*dt;
- while(step>0&&p.length){const [x,z]=p[0],d=Math.hypot(x-b.x,z-b.z);if(d<.15){p.shift();continue}const s=Math.min(step,d),ox=b.x,oz=b.z;b.x+=(x-b.x)/d*s;b.z+=(z-b.z)/d*s;const y=Math.atan2(-(b.x-ox),-(b.z-oz));let df=y-b.yaw;df=Math.atan2(Math.sin(df),Math.cos(df));b.yaw+=df*Math.min(1,dt*9);step-=s;b.mv=1}}
+// 독가스: 오래 마시기 전에 맑은 곳으로 나간다. 밸브를 잠그러 온 봇은 조금 더 버틴다
+function flee(G,b){const a=b.ai,lim=a.goal?.mend||a.fixing>G.clock?12500:3500;if(b.gas<lim||a.esc>G.clock)return false;a.esc=G.clock+5000;a.busy=0;a.after=null;a.fixing=0;
+ const S=[...FLOORS[G.f].rooms,FLOORS[G.f].hall,FLOORS[G.f].hall].map(r=>randomSpot(r)).filter(s=>!cloudAt('gas',s.x,s.z)).sort((x,y)=>Math.hypot(x.x-b.x,x.z-b.z)-Math.hypot(y.x-b.x,y.z-b.z))[0];if(!S)return false;if(Math.random()<.3)say(b,pick(['독가스예요! 나가요!','콜록... 숨을 못 쉬겠어요!','밸브 좀 잠가 주세요!']));go(b,S.x,S.z,null);return true}
+function walk(G,b,dt){const p=b.ai.path,run=G.fin||b.duct||p.length>7||b.inGas||b.ai.run>G.clock;let step=(b.duct?5.6:G.fin?b.dop?4.5:4:run?3.7:1.9)*dt;
+ while(step>0&&p.length){const [x,z]=p[0],d=Math.hypot(x-b.x,z-b.z);if(d<.15){p.shift();continue}const s=Math.min(step,d),ox=b.x,oz=b.z;if(barred(ox,oz,ox+(x-ox)/d*Math.max(s,.2),oz+(z-oz)/d*Math.max(s,.2)))return;b.x+=(x-b.x)/d*s;b.z+=(z-b.z)/d*s;const y=Math.atan2(-(b.x-ox),-(b.z-oz));let df=y-b.yaw;df=Math.atan2(Math.sin(df),Math.cos(df));b.yaw+=df*Math.min(1,dt*9);step-=s;b.mv=run?2:1}}
 function look(G,b){const s=alive().find(p=>p.goo&&!p.duct&&onF(p)===onF(b)&&dist(p,b)<8&&los(b.x,b.z,p.x,p.z));if(s&&!(b.ai.run>G.clock)){b.ai.run=G.clock+9000;say(b,'검은 점액이다! 도망쳐요!');const h=hallC(onF(b));return go(b,h.x+rnd(4)-2,h.z+3,null)}
  for(const id in G.bodies){const t=G.bodies[id];if(t.f!==onF(b)||b.ai.goal?.body===id||Math.hypot(t.x-b.x,t.z-b.z)>k().see||!los(b.x,b.z,t.x,t.z))continue;return go(b,t.x,t.z,{body:id})}
  if(G.lv>2&&!(b.ai.run>G.clock)){const x=alive().find(p=>p!==b&&!p.duct&&(b.ai.sus?.[p.look.ci]||0)>1.8&&sees(b,p,7));if(x&&!alive().some(p=>p!==b&&p!==x&&sees(b,p,11))){b.ai.run=G.clock+9000;const h=hallC(onF(b));return go(b,h.x+rnd(4)-2,h.z+3,null)}
-  if(b.meets&&G.meetCd<G.clock&&!b.ai.goal?.call&&top(b,c=>alive().some(p=>p.look.ci===c))[1]>2.6)return goI(b,ITEM['tb'+G.f],{call:1})}
- if(b.ai.wit!=null&&G.clock-b.ai.witT<20000&&b.meets&&G.meetCd<G.clock&&!b.ai.goal?.call)goI(b,ITEM['tb'+G.f],{call:1})}
+  if(canCall(G,b)&&top(b,c=>alive().some(p=>p.look.ci===c))[1]>2.6)return goI(b,ITEM['tb'+G.f],{call:1})}
+ if(b.ai.wit!=null&&G.clock-b.ai.witT<20000&&canCall(G,b))goI(b,ITEM['tb'+G.f],{call:1})}
 const lone=(G,b,t)=>!(b.ai.crowd>G.clock-1500*(lv()-1))&&!alive().some(x=>x!==t&&x!==b&&!x.dop&&onF(x)===onF(t)&&dist(x,t)<k().lone&&(los(x.x,x.z,t.x,t.z)||lv()>2&&los(x.x,x.z,b.x,b.z)&&dist(x,b)<9));
 const seenAt=v=>humans().some(x=>onF(x)===v.f&&Math.hypot(x.x-v.x,x.z-v.z)<13&&los(x.x,x.z,v.x,v.z));
 // 환풍구 안: 노릴 사람 가까이, 또는 아무도 안 보는 곳으로 내려온다
@@ -54,27 +62,34 @@ function think(G,b){const F=onF(b);
  if(b.duct)return crawl(G,b);
  if(b.goo){const t=b.cd.kill<G.clock&&humans().length>1&&humans().filter(x=>onF(x)===F&&lone(G,b,x)).sort((x,y)=>dist(b,x)-dist(b,y))[0];if(t&&Math.random()<.8)return go(b,t.x,t.z,{to:t.sid,kill:1});const v=near(F,'vent',b.x,b.z);if(v&&Math.random()<.4)return goI(b,v,{vent:1});const s=randomSpot(pick(FLOORS[F].rooms));return go(b,s.x,s.z,null)}
  if(b.dop){const H=humans();if(b.cd.kill<G.clock&&H.length>keep(G)){const t=H.filter(x=>onF(x)===F&&lone(G,b,x)).sort((x,y)=>dist(b,x)-dist(b,y))[0];if(t&&dist(b,t)<k().far&&Math.random()<k().kill){const v=lv()>1&&dist(b,t)>18&&near(F,'vent',b.x,b.z,i=>!seenAt(i));if(v&&Math.hypot(v.x-b.x,v.z-b.z)<11)return goI(b,v,{vent:1});return go(b,t.x,t.z,{to:t.sid,kill:1})}
-   if(lv()>2&&!t&&H.length>2&&b.cd.sabo<G.clock&&G.lit)act(b.sid,{type:'sabo'})}
+   if(lv()>2&&!t&&H.length>2&&b.cd.sabo<G.clock&&Math.random()<.5&&sabo(G,b,H))return}
   if(lv()>2&&b.cd.kill>G.clock+15000&&Math.random()<.4){const t=H.filter(x=>onF(x)===F).sort((x,y)=>dist(b,x)-dist(b,y))[0];if(t&&dist(b,t)>6)return go(b,t.x,t.z,{to:t.sid,left:10})}
-  if(b.cd.sabo<G.clock&&G.lit&&Math.random()<.1)act(b.sid,{type:'sabo'})}
+  if(b.cd.sabo<G.clock&&Math.random()<[,.12,.16,.2][lv()]&&sabo(G,b,H))return}
  if(!b.dop&&lv()>1&&!(b.ai.bt>G.clock)&&!alive().some(x=>x!==b&&!x.duct&&onF(x)===F&&dist(x,b)<13)&&Math.random()<(lv()>2?.6:.3)&&buddy(G,b))return;
+ if(repair(G,b))return;
  if(Math.random()<(b.dop?k().didle:k().idle))return busy(G,b,1+rnd(3),()=>{const s=randomSpot(Math.random()<.35?FLOORS[G.f].hall:pick(FLOORS[G.f].rooms));go(b,s.x,s.z,null)});
- if(!G.lit&&Math.random()<.45)return goI(b,ITEM['br'+F],{power:1});
+ if(!G.lit&&!broken('pow')&&Math.random()<.45)return goI(b,ITEM['br'+F],{power:1});
  const rem=Object.keys(G.devs).filter(k=>!G.devs[k]).map(k=>ITEM[k]);
  if(b.part!=null){const d=rem.filter(i=>i.k===b.part).sort((x,y)=>Math.hypot(x.x-b.x,x.z-b.z)-Math.hypot(y.x-b.x,y.z-b.z))[0];if(d)return goI(b,d,{fix:1});act(b.sid,{type:'drop'})}
  if(rem.length&&Math.random()<.75){const x=near(F,'box',b.x,b.z,i=>i.k===pick(rem).k)||near(F,'box',b.x,b.z,i=>i.k===rem[0].k);return goI(b,x,{box:1})}
  if(!b.dop&&G.lit&&G.bio.done<G.bio.need&&!b.rest&&!G.bio.by.includes(b.sid)&&Math.random()<(rem.length?.3:.7))return goI(b,ITEM['bio'+F],{bio:1});
  const t=near(F,'test',b.x,b.z,i=>!G.items[i.id]);if(!b.dop&&t&&G.lit&&Math.random()<(lv()>1&&top(b)[1]>.8?.4:.15))return goI(b,t,{test:1});
  const s=randomSpot(pick(FLOORS[F].rooms));go(b,s.x,s.z,null)}
+// 도플갱어 봇: 아무도 보지 않는 설비를 골라 부수러 간다
+function sabo(G,b,H){const W={pow:G.lit?3:0,gas:H.length>keep(G)+1?2:0,steam:1.5,com:1.5,lock:1},L=SABO.filter(k=>!broken(k)&&W[k]).map(k=>ITEM[k+G.f]).filter(i=>lv()<2||!seenAt(i)).map(i=>[i,(Math.random()+.2)*W[i.type]/(8+Math.hypot(i.x-b.x,i.z-b.z))]).sort((x,y)=>y[1]-x[1])[0];if(!L)return false;goI(b,L[0],{smash:1});return true}
+// 고장 난 설비를 고치러 간다. 이미 누가 가고 있으면 맡긴다
+function repair(G,b){for(const [k,q] of [['gas',.85],['pow',.7],['com',.35],['steam',.3],['lock',0]]){const id=broken(k),I=ITEM[id];if(!id||Math.random()>q*(b.dop?.35:1)||k==='gas'&&(b.gas>1500||G.clock-G.sab[id].t>70000)||alive().some(x=>x!==b&&x.bot&&x.ai.job?.id===id&&x.ai.job.t>G.clock))continue;b.ai.job={id,t:G.clock+26000};goI(b,I,{mend:1});return true}return false}
 const score=(b,M,e)=>Math.hypot(e.x-b.x,e.z-b.z)-1.2*Math.min(30,...M.map(m=>Math.hypot(e.x-m.x,e.z-m.z)));
 function arrive(G,b,g){const A=a=>act(b.sid,{item:g.item,...a}),I=ITEM[g.item];if(I)face(b,I.x,I.z);
  if(g.body){if(G.bodies[g.body])A({type:'report',to:g.body});return}
  if(g.kill){const t=G.P[g.to];if(t&&dist(b,t)<3.2&&(G.fin||humans().length>(b.goo?1:keep(G))&&lone(G,b,t))){face(b,t.x,t.z);A({type:b.goo&&!G.fin||Math.random()<(lv()>2?alive().some(x=>x!==b&&x!==t&&!x.dop&&onF(x)===onF(b)&&dist(x,b)<26)?.75:.3:.45)?'eat':'kill',to:g.to});if(!G.meet&&!G.result&&!G.fin&&t&&!t.alive){if(b.form&&Math.random()<.5)b.ai.unm=G.clock+4000;const v=near(onF(b),'vent',b.x,b.z);if(v&&Math.random()<[,.5,.8,.92][lv()]){b.ai.dn=0;goI(b,v,{vent:1})}else{const s=randomSpot(pick(FLOORS[onF(b)].rooms));go(b,s.x,s.z,null)}}}return}
  if(g.stair)return A({type:'stair'});if(g.vent){if(lv()>1&&!b.duct&&seenAt({f:onF(b),x:b.x,z:b.z})){const s=randomSpot(pick(FLOORS[onF(b)].rooms));return go(b,s.x,s.z,null)}return A({type:'vent'})}if(g.call)return A({type:'meeting'});
  if(g.esc){if(G.fin.open>G.clock){b.ai.goal=g;return}b.ai.hold=b.ai.hold||G.clock;if(G.clock-b.ai.hold>2200)A({type:'esc'});else b.ai.goal=g;return}
- if(g.power)return busy(G,b,6,()=>A({type:'power'}));if(g.box)return busy(G,b,1.5,()=>A({type:'box'}));
- if(g.fix)return busy(G,b,k().fix+rnd(k().fr),()=>A({type:'fix',fake:b.dop&&Math.random()<.35}));
- if(g.bio)return busy(G,b,3,()=>A({type:'bio'}));
+ if(g.smash){if(G.sab[g.item]||lv()>1&&seenAt(I)){const s=randomSpot(pick(FLOORS[onF(b)].rooms));return go(b,s.x,s.z,null)}return busy(G,b,2.6,()=>{if(!seenAt(I)||Math.random()<[,.5,.15,0][lv()])A({type:'smash'});const s=randomSpot(pick(FLOORS[onF(b)].rooms));go(b,s.x,s.z,null)},4)}
+ if(g.mend){if(!G.sab[g.item])return;b.ai.fixing=G.clock+9000;return busy(G,b,k().fix-1+rnd(2),()=>{b.ai.fixing=0;if(G.sab[g.item])A({type:'mend'})},3)}
+ if(g.power)return busy(G,b,6,()=>A({type:'power'}),3);if(g.box)return busy(G,b,1.5,()=>A({type:'box'}),3);
+ if(g.fix)return busy(G,b,k().fix+rnd(k().fr),()=>A({type:'fix',fake:b.dop&&Math.random()<.35}),3);
+ if(g.bio)return busy(G,b,3,()=>A({type:'bio'}),3);
  if(g.test)return busy(G,b,5,()=>{const t=alive().filter(x=>x!==b&&!x.goo&&!x.duct&&Math.hypot(x.x-I.x,x.z-I.z)<7).sort((x,y)=>lv()>1?(b.ai.sus?.[y.look.ci]||0)-(b.ai.sus?.[x.look.ci]||0):0)[0];if(t){A({type:'test',to:t.sid});if(b.ai.known!=null&&b.meets)goI(b,ITEM['tb'+G.f],{call:1})}})}
 export function botHeard(b,p,text){const G=HOST.G;if(G.meet||p.bot||G.fin||dist(b,p)>7||b.ai.reply>G.clock)return;b.ai.reply=G.clock+6000;b.ai.path=null;b.ai.goal=null;face(b,p.x,p.z);
  busy(G,b,1.4,()=>{if(/같이|따라|가요/.test(text)){say(b,'좋아요, 같이 가요.');go(b,p.x,p.z,{to:p.sid,left:24})}
@@ -103,7 +118,7 @@ function claim(G,by,ci,v,room){const m=G.meet;if(!m)return;m.claims.push({by:by.
   // 고급: 내가 본 것과 다른 말을 하는 사람을 의심한다
   if(G.lv>2&&v>0&&room!=null&&s&&G.clock-s.t<16000&&s.r!==room&&ROOMS[s.r]?.x0!=null){sus(q,by.look.ci,1.2,'lie');if(!m.reb&&Math.random()<.7){m.reb=1;m.L.push({at:m.now()+3500,b:q,text:`아닌데요. 저는 ${josa(P_(ci),'을/를')} ${roomName(s.r)}에서 봤어요.`,run:()=>{claim(G,q,ci,-.8);claim(G,q,by.look.ci,.9)}})}continue}
   sus(q,ci,v*t,v>0?'talk':'')}}
-function reason(b,c,m){const n=P_(c),w=b.ai.why?.[c]?.[1];return {with:`${josa(m.victim||'','이/가')} 당하기 전에 ${josa(n,'이/가')} 바로 옆에 있었어요.`,near:`${m.room} 근처에서 ${josa(n,'을/를')} 봤어요.`,bio:`${josa(n,'은/는')} 생체 인증에 실패했어요.`,rig:`${josa(n,'이/가')} 고친 장치가 다시 고장 났어요.`,back:`${josa(n,'은/는')} 한동안 안 보였어요. 왜 이제 나타났죠?`,lie:`${n}의 말은 제가 본 것과 달라요.`,vote:`지난번에 ${josa(n,'이/가')} 엉뚱한 사람을 몰아갔어요.`}[w]||`저도 ${josa(n,'이/가')} 수상해요.`}
+function reason(b,c,m){const n=P_(c),w=b.ai.why?.[c]?.[1];return {with:`${josa(m.victim||'','이/가')} 당하기 전에 ${josa(n,'이/가')} 바로 옆에 있었어요.`,near:`${m.room} 근처에서 ${josa(n,'을/를')} 봤어요.`,bio:`${josa(n,'은/는')} 생체 인증에 실패했어요.`,rig:`${josa(n,'이/가')} 고친 장치가 다시 고장 났어요.`,gas:`${josa(n,'은/는')} 독가스를 그렇게 마시고도 멀쩡했어요.`,back:`${josa(n,'은/는')} 한동안 안 보였어요. 왜 이제 나타났죠?`,lie:`${n}의 말은 제가 본 것과 달라요.`,vote:`지난번에 ${josa(n,'이/가')} 엉뚱한 사람을 몰아갔어요.`}[w]||`저도 ${josa(n,'이/가')} 수상해요.`}
 function smartMeet(G){const m=G.meet,hard=G.lv>2,here=c=>alive().some(p=>!p.goo&&p.look.ci===c),bots=shuffle(alive().filter(p=>p.bot&&!p.goo)),t0=Date.now(),voted=new Set();
  Object.assign(m,{claims:[],pub:{},L:[],now:()=>(Date.now()-t0)*SPEED});
  for(const b of bots){const a=b.ai;if(b.dop)continue;for(const c in a.sus||{})a.sus[c]*=hard?.9:.8;

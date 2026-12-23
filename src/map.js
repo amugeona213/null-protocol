@@ -56,6 +56,8 @@ const used=new Set();
 function walls(r){const q=ROOMS[r],o=[];for(let y=q.y0;y<=q.y1;y++)for(let x=q.x0;x<=q.x1;x++)for(const s in DIR){const [a,b]=DIR[s];if(cell(x+a,y+b)>=0)continue;if(used.has(x+','+y))continue;if(['N','S','E','W'].some(k=>isDoor(x+DIR[k][0],y+DIR[k][1])))continue;o.push([x,y,s])}return mix(o)}
 export const PARTS=[{n:'퓨즈',c:'#f2c14e'},{n:'회로판',c:'#5aa9e6'},{n:'배관',c:'#7ac96a'}];
 const DEVN=['배전반','제어 장치','펌프'];
+// 도플갱어가 부술 수 있는 설비: n 이름, r 고장 났을 때 할 일
+export const SABO=['pow','gas','steam','com','lock'],SN={pow:'주 전원기',gas:'독가스 탱크',steam:'증기 배관',com:'통신 중계기',lock:'방화문 제어반'};
 function put(id,type,r,x){const w=walls(r);if(!w.length)throw Error('no wall '+id);const c=w.find(([a,b])=>['N','S','E','W'].every(k=>!used.has((a+DIR[k][0])+','+(b+DIR[k][1]))))||w[0];const [cx,cy,side]=c,[a,b]=DIR[side];used.add(cx+','+cy);
  const px=(cx+.5)*CW,pz=(cy+.5)*CW;const i={id,type,cx,cy,side,f:ROOMS[r].f,room:r,x:px+a*.62,z:pz+b*.62,sx:px-a*.45,sz:pz-b*.45,...x};ITEMS.push(i);return i}
 for(let f=0;f<NF;f++){const F=FLOORS[f],R=mix([...F.rooms]),h=hallC(f),by=n=>F.rooms.find(r=>ROOMS[r].n===n);
@@ -66,6 +68,7 @@ for(let f=0;f<NF;f++){const F=FLOORS[f],R=mix([...F.rooms]),h=hallC(f),by=n=>F.r
  if(f===2)put('test0','test',by('분석실'));if(f===4)put('test1','test',by('통신실'));
  put('bio'+f,'bio',F.hall);put('br'+f,'breaker',R[0]);
  for(let i=0;i<6;i++)put(`d${f}_${i}`,'dev',R[(i+1)%R.length],{k:i%3,n:DEVN[i%3]});
+ SABO.forEach((k,i)=>put(k+f,k,R[(i*2+3)%R.length]));
  const nb=R.length>7?9:6;for(let i=0;i<nb;i++)put(`b${f}_${i}`,'box',i===5?F.hall:R[(i+3)%R.length],{k:i%3})}
 // 가구: [종류, x0, z0, x1, z1, 높이, 층] (미터)
 const TH={cell:['bed','rack','slime'],tank:['tank','tank','rack','barrel'],shelf:['shelf','shelf','crate'],desk:['rack','shelf','desk','locker'],gen:['gen','barrel','gen','crate'],crate:['crate','crate','shelf','barrel'],rack:['rack','rack','crate'],canteen:['shelf','fridge','crate'],kitchen:['counter','fridge','counter','shelf'],wash:['washer','washer','locker'],ward:['bed','shelf','bed'],bunk:['bunk','locker','bunk'],lounge:['sofa','shelf','plant'],locker:['locker','locker','crate'],lab:['counter','rack','shelf','tank'],meet:['shelf','sofa'],garage:['barrel','crate','locker','shelf'],exhibit:['tank','plant','tank'],plant:['plant','plant','crate'],lobby:['sofa','plant','locker'],hall:['plant']};
@@ -83,7 +86,7 @@ ROOMS.forEach((q,r)=>{if(!q.th)return;const cw=q.x1-q.x0+1,ch=q.y1-q.y0+1,w=wall
 /* ---------- 충돌 ---------- */
 export const solids=Array.from({length:NF},()=>[]);
 for(const p of PROPS)if(p[0]!=='slime')solids[p[6]].push({x0:p[1],z0:p[2],x1:p[3],z1:p[4],h:p[5]});
-for(const i of ITEMS){if(i.type==='table'||i.type==='exit'||i.type==='vent')continue;if(i.type==='stair'){const [a,b,c,d]=i.shaft;solids[i.f].push({x0:a*CW,z0:b*CW,x1:(c+1)*CW,z1:(d+1)*CW,h:3});continue}const w=i.type==='dev'?.75:.45,v=i.side==='N'||i.side==='S';solids[i.f].push({x0:i.x-(v?w:.35),x1:i.x+(v?w:.35),z0:i.z-(v?.35:w),z1:i.z+(v?.35:w),h:1.1})}
+for(const i of ITEMS){if(i.type==='table'||i.type==='exit'||i.type==='vent')continue;if(i.type==='stair'){const [a,b,c,d]=i.shaft;solids[i.f].push({x0:a*CW,z0:b*CW,x1:(c+1)*CW,z1:(d+1)*CW,h:3});continue}const w=['dev','pow','gas','steam'].includes(i.type)?.75:.5,v=i.side==='N'||i.side==='S';solids[i.f].push({x0:i.x-(v?w:.35),x1:i.x+(v?w:.35),z0:i.z-(v?.35:w),z1:i.z+(v?.35:w),h:1.1})}
 const R=.34;
 const hit=(x,z)=>{for(const [a,b] of [[-R,-R],[R,-R],[-R,R],[R,R]])if(cellAt(x+a,z+b)<0)return true;const f=floorAt(x,z),h=hallC(f);if(Math.hypot(x-h.x,z-h.z)<TR+R)return true;for(const s of solids[f])if(x>s.x0-R&&x<s.x1+R&&z>s.z0-R&&z<s.z1+R)return true;return false};
 export const blockedAt=hit;
@@ -115,8 +118,19 @@ export function ductPath(ax,az,bx,bz){const s=Math.floor(az/CW)*GW+Math.floor(ax
  if(!P.has(t))return null;const o=[];for(let c=t;c!==-1;c=P.get(c))o.push([(c%GW+.5)*CW,(Math.floor(c/GW)+.5)*CW]);return o.reverse()}
 export const ITEM=Object.fromEntries(ITEMS.map(i=>[i.id,i]));
 export const FI=Array.from({length:NF},(_,f)=>ITEMS.filter(i=>i.f===f));
-export function slide(p,dx,dz){const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.2));for(let i=0;i<n;i++){if(!hit(p.x+dx/n,p.z))p.x+=dx/n;if(!hit(p.x,p.z+dz/n))p.z+=dz/n}}
-export function los(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az);if(d>60)return false;const n=Math.ceil(d/.5);for(let i=1;i<n;i++){const t=i/n;if(cellAt(ax+(bx-ax)*t,az+(bz-az)*t)<0)return false}return true}
+export function slide(p,dx,dz){const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.2));for(let i=0;i<n;i++){if(!hit(p.x+dx/n,p.z)&&!barred(p.x,p.z,p.x+dx/n,p.z))p.x+=dx/n;if(!hit(p.x,p.z+dz/n)&&!barred(p.x,p.z,p.x,p.z+dz/n))p.z+=dz/n}}
+/* ---------- 내려온 방화문 ---------- */
+let shutF=-1;export const setShut=f=>shutF=f; // 방화문이 닫힌 층 (-1이면 모두 열림)
+const FD=Array.from({length:NF},(_,f)=>DOORS.filter(d=>d.f===f).map(d=>d.ax==='y'?{y:1,m:(d.y0+d.y1+1)/2*CW,a:d.x0*CW,b:(d.x1+1)*CW}:{y:0,m:(d.x0+d.x1+1)/2*CW,a:d.y0*CW,b:(d.y1+1)*CW}));
+// 문 쪽으로 다가가는 것만 막는다 (닫힐 때 문턱에 서 있던 사람은 빠져나올 수 있다)
+export function barred(ax,az,bx,bz){if(shutF<0||floorAt(ax,az)!==shutF)return false;for(const d of FD[shutF]){const u=d.y?bx:bz;if(u<d.a-R||u>d.b+R)continue;const p=(d.y?az:ax)-d.m,q=(d.y?bz:bx)-d.m;if((Math.abs(q)<R+.1||p*q<0)&&(Math.abs(q)<Math.abs(p)||p*q<0))return true}return false}
+const doorCut=(ax,az,bx,bz)=>{for(const d of FD[shutF]){const p=(d.y?az:ax)-d.m,q=(d.y?bz:bx)-d.m;if(p*q>=0)continue;const t=p/(p-q),u=d.y?ax+(bx-ax)*t:az+(bz-az)*t;if(u>d.a-.2&&u<d.b+.2)return true}return false};
+/* ---------- 가스와 증기: 방문을 돌아 퍼지는 거리 ---------- */
+const FLOW={};export const CLOUD={gas:{r0:3,v:.4,max:13,end:90},steam:{r0:2.5,v:1.3,max:9,end:60}};
+export function flow(id){if(FLOW[id])return FLOW[id];const I=ITEM[id],M=FLOW[id]=new Map([[I.cy*GW+I.cx,0]]);let q=[[I.cx,I.cy]];while(q.length){const n=[];for(const [x,y] of q){const d=M.get(y*GW+x);for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const X=x+a,Y=y+b,k=Y*GW+X,e=d+CW*(a&&b?1.41:1);if(cell(X,Y)<0||a&&b&&(cell(X,y)<0||cell(x,Y)<0)||e>14||M.get(k)<=e)continue;M.set(k,e);n.push([X,Y])}}q=n}return M}
+export const cloudR=(type,ms)=>{const c=CLOUD[type];return Math.min(c.max,c.r0+c.v*ms/1000)};
+export const inCloud=(id,type,ms,x,z)=>{const d=flow(id).get(Math.floor(z/CW)*GW+Math.floor(x/CW));return d!=null&&d<cloudR(type,ms)};
+export function los(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az);if(d>60)return false;const n=Math.ceil(d/.5);for(let i=1;i<n;i++){const t=i/n;if(cellAt(ax+(bx-ax)*t,az+(bz-az)*t)<0)return false}return shutF<0||floorAt(ax,az)!==shutF||!doorCut(ax,az,bx,bz)}
 /* ---------- 길찾기 (같은 층 안에서) ---------- */
 const NW=GW*2,NH=GH*2,nav=new Uint8Array(NW*NH);for(let y=0;y<NH;y++)for(let x=0;x<NW;x++)if(cell(x>>1,y>>1)>=0)nav[y*NW+x]=hit(x+.5,y+.5)?0:1;
 const nearest=(x,z)=>{const bx=Math.floor(x),by=Math.floor(z);for(let r=0;r<5;r++){let best=null,bd=1e9;for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){const X=bx+i,Y=by+j;if(X<0||Y<0||X>=NW||Y>=NH||!nav[Y*NW+X])continue;const d=Math.hypot(X+.5-x,Y+.5-z);if(d<bd){bd=d;best=Y*NW+X}}if(best!=null)return best}return null};
