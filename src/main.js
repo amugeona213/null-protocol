@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {$,$$,Q,DEV,esc,fmt,rid,clamp,josa,rnd,RANKS,rankOf,COLORS,GLYPHS,QUICK,INTRO,LOGS} from './data.js';
+import {$,$$,Q,DEV,esc,fmt,rid,codeOf,clamp,josa,rnd,RANKS,rankOf,COLORS,GLYPHS,QUICK,INTRO,LOGS} from './data.js';
 import {CW,FN,FS,FT,ROOMS,FI,ITEM,PARTS,SABO,SN,inCloud,cloudR,setShut,FLOORS,DUCT,grid,GW,org,hallC,floorAt,roomName,los,slide,slideDuct,blockedAt,near} from './map.js';
 import {World,makeAgent,makeMonster,makeSlime,makeBody,animBody,animAgent,freeAgent,DUCT_EYE} from './world.js';
 import {Net} from './net.js';
@@ -11,6 +11,7 @@ import {EVENTS} from './events.js';
 import {tut,startTut,tutTick,tutView,endTut} from './tutor.js';
 import {GAMES} from './games.js';
 import {ic,mask} from './icons.js';
+import {an,after,pop,tap,shake,flash,cascade,burst,fly,count,stampIn,tilt,SPRING} from './motion.js';
 import {drawScreen,fitScreen,moveHandheld,dressHandheld} from './handheld.js';
 
 /* ---------- 상태 ---------- */
@@ -37,7 +38,9 @@ const held=new Map();
 addEventListener('pointerdown',e=>{if(e.target.closest?.('button,input,label'))held.set(e.pointerId,e.target);if(!Q.get('touch'))setTouch(e.pointerType!=='mouse')},true);
 for(const t of ['pointerup','pointercancel'])addEventListener(t,e=>setTimeout(()=>{if(held.delete(e.pointerId))render()},0),true);addEventListener('blur',()=>held.clear());
 const pressed=e=>{for(const t of held.values())if(e.contains(t))return true;return false};
-const html=(s,h)=>{const e=typeof s==='string'?$(s):s;if(e&&e._h!==h&&(!e._h||!pressed(e))){e._h=h;const t=e.scrollTop;e.innerHTML=h;e.scrollTop=t}};
+// 남은 시간의 숫자만 바뀐 것은 다시 그리지 않는다 (숫자는 loop에서 고친다). 그래야 움직이던 것이 끊기지 않는다
+const still=h=>h.replace(/(<(?:span|b) data-(?:exp|meet)[^>]*>)[^<]*/g,'$1');
+const html=(s,h)=>{const e=typeof s==='string'?$(s):s;if(!e)return;const k=still(h);if(e._h!==k&&(!e._h||!pressed(e))){e._h=k;const t=e.scrollTop;e.innerHTML=h;e.scrollTop=t}};
 const cd=(t,pre='',post='')=>`<span data-exp="${t}">${pre}${Math.max(0,Math.ceil((t-clock())/1000))}${post}</span>`;
 const av=p=>`<i class="av" style="--c:${COLORS[p.ci%20]};font-style:normal">${GLYPHS[p.ci%10]}</i>`;
 const rng=(id,n,i,a,b,st,v,o)=>`<label class="sl"><span>${ic(i)}${n}</span><input type="range" id="${id}" min="${a}" max="${b}" step="${st}" value="${v}" style="--v:${(v-a)/(b-a)*100}%"><output>${o}</output></label>`;
@@ -51,7 +54,7 @@ function onMsg(m,from){
  if(isHost&&from!==net.id)return onPeerMsg(m,from);
  if(!isHost){if(!hostNet&&(m.t==='lobby'||m.t==='state')){hostNet=from;found()}if(m.t==='bye'&&from===hostNet)return fail('방장이 방을 닫아서 게임이 끝났어요.');if(from!==hostNet&&m.t!=='reject')return}
  if(m.t==='b'){if(m.d.mob&&P?.ev&&world.clues.mob)world.clues.to=m.d.mob;for(const s in m.d){const a=ag.get(s);if(a)move(a,m.d[s])}}
- else if(m.t==='lobby'){L=m.lobby;mySid=m.you;if(P){P=ME=S=null;reset()}screen='lobby';render()}
+ else if(m.t==='lobby'){const n0=L&&screen==='lobby'?L.players.length:99;L=m.lobby;mySid=m.you;if(P){P=ME=S=null;reset()}screen='lobby';render();if(L.players.length>n0){const e=$$('.pl>div')[L.players.length-1];pop(e,.6);flash(e,'rgba(143,224,138,.4)')}}
  else if(m.t==='reject'){if((L||P)&&from!==hostNet)return;fail(m.reason)}
  else if(m.t==='state')onState(m);
  else if(m.t==='say')onSay(m);
@@ -62,7 +65,7 @@ const ACT={pounce:1.7,bite:2.5,cough:1.2,kill:.8,eat:1.7};let leap=null,bitten=n
 function motion(m){const k=m.k==='maul'?'bite':m.k==='grab'?m.how:m.k,n=performance.now();if(!ACT[k])return;const a=ag.get(m.s);if(a){a.act={k,at:n};if(m.yaw!=null)a.yaw=m.yaw}
  if(k==='pounce'&&m.s===mySid)leap={at:n,yaw:m.yaw};if(k==='bite'){if(m.v===mySid)bitten={at:n,by:m.s};if(m.s===mySid)leap={at:n,yaw:m.yaw,bite:1}}}
 const actOf=a=>{if(!a.act)return null;const t=(performance.now()-a.act.at)/1000*(P?.speed||1);if(t>ACT[a.act.k]){a.act=null;return null}return {k:a.act.k,t}};
-function reset(){evSeen='';wind=1;tired=false;leap=bitten=null;clearAgents();closePanel();html('#meet','');$('#meet').classList.remove('on');logSeen=alertSeen=meetSeen=0;fSeen=-1;chatLog=[];saved=false;wasLit=true;wasFin=false;wasAlive=true;wasLock=wasDuct=world.duct=false;world.slime.clear();world.sk='';world.bodies.clear();world.bk={};world.eye=false}
+function reset(){evSeen='';was=null;ready={};wind=1;tired=false;leap=bitten=null;clearAgents();closePanel();html('#meet','');$('#meet').classList.remove('on');logSeen=alertSeen=meetSeen=0;fSeen=-1;chatLog=[];saved=false;wasLit=true;wasFin=false;wasAlive=true;wasLock=wasDuct=world.duct=false;world.slime.clear();world.sk='';world.bodies.clear();world.bk={};world.eye=false}
 const move=(a,d)=>{if(Math.hypot(d[0]-a.x,d[1]-a.z)>5)a.g.position.set(d[0],0,d[1]);a.x=d[0];a.z=d[1];a.yaw=d[2];a.mv=d[3]|0;a.pit=Number.isFinite(d[5])?clamp(d[5],-1.35,1.35):0;a.off=Number.isFinite(d[6])?d[6]:null}; // d: x, z, 몸 방향, 움직임, 순간 이동 번호, 위아래 시선, (봇만) 고개를 돌린 각도
 function clearAgents(){for(const a of ag.values())freeAgent(a.g);ag.clear();$('#tags').innerHTML='';for(const k in tags)delete tags[k]}
 // 모습(ci)이 바뀌거나 본모습을 드러내면 3D 모델을 바꾼다
@@ -84,13 +87,18 @@ function onState(m){
  if(!ME.alive&&wasAlive){closePanel();if(!ME.esc){$('#fx').classList.add('hit');setTimeout(()=>$('#fx').classList.remove('hit'),120)}deadAt=performance.now()+(bitten?LEAP.bite:0)}wasAlive=ME.alive;
  if(P.meet){if(P.meet.id!==meetSeen){meetSeen=P.meet.id;closePanel();chatLog=[];html('#ml','');if(!sting('body',P.meet.type==='body'?1:.55))sfx.meet();unlock()}P.meet.end=performance.now()+P.meet.left}
  if(first&&!P.result&&P.clock<9000&&!P.tut){open('role');sfx.alarm()}
- if(P.result&&!saved){saved=true;closePanel();unlock();const r=P.result.rows.find(r=>r.sid===mySid);PROF.last=10+(r.win?40:0)+Math.min(30,r.fix*4+r.bio*5+r.vote*8+r.kill*5+(r.fate==='탈출'&&!r.dop?15:0));PROF.old=PROF.xp;PROF.xp+=PROF.last;PROF.games++;if(r.win)PROF.wins++;saveProf();screen='result';if(!sting(r.win?'win':'lose'))r.win?sfx.phase():sfx.alarm()}
+ if(P.result&&!saved){saved=true;closePanel();unlock();const r=P.result.rows.find(r=>r.sid===mySid);PROF.last=10+(r.win?40:0)+Math.min(30,r.fix*4+r.bio*5+r.vote*8+r.kill*5+(r.fate==='탈출'&&!r.dop?15:0));PROF.old=PROF.xp;PROF.xp+=PROF.last;PROF.games++;if(r.win)PROF.wins++;saveProf();screen='result';if(!sting(r.win?'win':'lose'))r.win?sfx.phase():sfx.alarm();render();return showResult(r.win)}
  render()}
+// 결과: 이긴 쪽, 까닭, 경험치, 사람들 차례로 하나씩 보여 준다
+function showResult(win){const R=$('.res');if(!R)return;const m=R.querySelector('.mask');an(m,[{opacity:0,transform:'perspective(600px) rotateY(-95deg) scale(.8)'},{opacity:1,transform:'perspective(600px) rotateY(16deg) scale(1.05)',offset:.65},{opacity:1,transform:'none'}],520);after(530,()=>tilt(R));
+ cascade(R.querySelectorAll('.rh h1,.rh p'),{gap:110,delay:260});if(win)after(480,()=>burst(m,'#f0c069',16));cascade(R.querySelectorAll('.xpw'),{delay:720});
+ const u=R.querySelectorAll('.xpw u'),nw=u[0],od=u[1];an(nw,[{width:od.style.width},{width:nw.style.width}],800,{delay:900,fill:'backwards',easing:'cubic-bezier(.65,0,.35,1)'});after(900,()=>count(R.querySelector('.gain'),PROF.last,800,'+'));const up=R.querySelector('.up');if(up){an(up,[{opacity:0},{opacity:1}],200,{delay:1700,fill:'backwards'});after(1700,()=>{pop(R.querySelector('.xp b'),1.4);burst(up,'#f0c069',14);sfx.ok()})}
+ cascade(R.querySelectorAll('.rows>*'),{gap:26,y:8,ms:200,delay:1050})}
 function onSay(m){
  if(think?.n===m.name)think=null;
  if(m.sid&&!m.gh)talk={sid:m.sid,until:performance.now()+Math.max(4500,m.text.length*170)};if(m.sid&&m.sid!==mySid){lastSay=m.sid;bubbles[m.sid]={t:m.text,until:performance.now()+Math.max(4500,m.text.length*170)};sfx.msg()}
  chatLog.push({n:m.name+(m.gh?' (유령)':''),c:m.gh?'#7d8a94':COLORS[m.ci%20],x:m.text,at:performance.now()});if(chatLog.length>60)chatLog.shift();drawChat()}
-function feed(t,k='',ms=4500){const f=$('#feed');if([...f.children].some(x=>x.textContent===t))return;const d=document.createElement('div');d.className=k;d.textContent=t;f.append(d);while(f.children.length>3)f.firstChild.remove();setTimeout(()=>d.remove(),ms)}
+function feed(t,k='',ms=4500){const f=$('#feed');if([...f.children].some(x=>x.textContent===t))return;const d=document.createElement('div'),bad=/\bbad\b/.test(k),good=/\bgood\b/.test(k);d.className=k;d.innerHTML=(bad?ic('warn'):good?ic('check'):'')+'<span></span>';d.lastChild.textContent=t;f.append(d);while(f.children.length>3)f.firstChild.remove();an(d,[{opacity:0,transform:'translateY(-10px) scale(.96)'},{opacity:1,transform:'none'}],200,{easing:SPRING});if(bad||good)pop(d.firstChild,2.2);if(bad)after(120,()=>shake(d,.6));setTimeout(()=>{const m=an(d,[{opacity:1},{opacity:0,transform:'translateY(-6px)'}],160,{easing:'ease-in'});m?m.onfinish=()=>d.remove():d.remove()},ms)}
 function fail(t){err=t;found();try{net?.room?.leave()}catch(e){}net=null;isHost=false;hostNet=null;L=P=ME=S=null;clearInterval(helloIv);clearAgents();closePanel();$('#meet').classList.remove('on');screen='home';unlock();render()}
 
 /* ---------- 방 만들기 / 들어가기 ---------- */
@@ -104,7 +112,7 @@ function lost(){if(!L&&!P)return fail('방장과 연결이 끊겼어요.');hostN
 const found=()=>{clearInterval(lostIv);$('#lost').hidden=true};
 addEventListener('pagehide',()=>{if(isHost)net?.send({t:'bye'})});
 async function begin(code,host,local,after){
- initAudio();const n=($('#nm')?.value??PROF.name).trim().slice(0,10);if(!n){err='이름을 먼저 적어 주세요.';render();$('#nm')?.focus();return}
+ initAudio();const n=($('#nm')?.value??PROF.name).trim().slice(0,10);if(!n){err='이름을 먼저 적어 주세요.';render();oops('#nm');return}
  PROF.name=n;saveProf();err='';screen='wait';render();
  isHost=host;hostNet=null;joinArg=[code,local,n];const my=net=newNet();
  try{await net.connect(code,local)}catch(e){console.error(e);return fail('연결을 시작하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
@@ -117,29 +125,31 @@ let deadAt=0;
 function render(){
  const s=$('#screen'),show=screen!=='game';s.classList.toggle('on',show);$('#hud').hidden=screen!=='game';$('#tags').hidden=screen==='home'||screen==='wait'||screen==='result';
  if(screen==='home')html(s,homeHtml());
- else if(screen==='wait')html(s,`<div class="home"><div><h1>연결하는 중</h1><p class="sub">다른 사람의 컴퓨터를 찾고 있어요. 길면 30초쯤 걸립니다.</p><button class="b" data-a="leave">취소</button></div></div>`);
+ else if(screen==='wait')html(s,`<div class="home"><div><h1>연결하는 중</h1><div class="wait"><i></i><p class="sub">다른 사람의 컴퓨터를 찾고 있어요. 길면 30초쯤 걸립니다.</p></div><button class="b" data-a="leave">취소</button></div></div>`);
  else if(screen==='lobby')html(s,lobbyHtml());
  else if(screen==='result')html(s,resultHtml());
  else s._h=null;
- if(P&&screen==='game'){hud();meetUI();drawPanel()}
+ if(P&&screen==='game'){hud();meetUI()}if(panel)drawPanel();
  if(L&&screen==='lobby'&&world){const N=Math.max(L.players.length,6);L.players.forEach((p,i)=>{const a=ensureAgent(p.sid,i),t=2.6+i/N*3.6;a.on=true;a.v=1;a.name=p.name;move(a,[H0.x+Math.sin(t)*4,H0.z+Math.cos(t)*4,t,0])});for(const [k,a] of ag)if(!L.players.some(p=>p.sid===k)){freeAgent(a.g);ag.delete(k);tags[k]?.remove();delete tags[k]}}}
 function homeHtml(){const c=(Q.get('room')||'').toUpperCase();
  return `<div class="home"><div><h1>NULL<span>PROTOCOL</span></h1><p class="sub">연구시설에서 도플갱어가 탈출했다. 지하 5층에서 1층까지, 고치고 의심하며 올라가라.</p>${err?`<div class="err">${esc(err)}</div>`:''}
  <div class="box"><label>내 이름<input id="nm" maxlength="10" value="${esc(PROF.name)}" placeholder="10자까지" autocomplete="off"></label>
- ${c?`<button class="b main big" data-a="join" data-v="${esc(c)}">${esc(c)} 방에 들어가기</button>`:''}
+ ${c?`<button class="b main big" data-a="join" data-v="${esc(c)}">${esc(c.slice(0,3)+' '+c.slice(3))} 방에 들어가기</button>`:''}
  <button class="b ${c?'line':'main big'}" data-a="create">친구들과 할 방 만들기</button>
- ${c?'':`<div class="join"><input id="jc" maxlength="8" placeholder="받은 방 코드" autocomplete="off" aria-label="방 코드"><button class="b" data-a="join">들어가기</button></div>`}
- <div class="alone"><button class="b" data-a="solo">봇 7명과 게임하기</button><div class="pick sm" role="group" aria-label="봇 실력"><span>봇 실력</span>${[1,2,3].map(i=>`<button class="${soloLv===i?'on':''}" data-a="lv" data-v="${i}">${LVN[i]}</button>`).join('')}</div>${sidePick(soloSide,'sm')}</div></div>
+ ${c?'':`<div class="join"><input id="jc" maxlength="300" value="${esc(joinTxt)}" placeholder="받은 방 코드" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="방 코드"><button class="b" data-a="join">들어가기</button></div>`}
+ <div class="alone"><button class="b" data-a="bots">혼자서 봇과 게임하기</button></div></div>
  <button class="tutb" data-a="tut" data-v="hum">${ic('star')}<span><b>튜토리얼</b><small>처음이라면 여기서 배우세요. 5분이면 됩니다</small></span>${ic('go')}</button>
  <div class="foot"><button data-a="how">${ic('help')}게임 방법</button><button data-a="set">${ic('gear')}설정</button><button data-a="classic">${ic('log')}예전 규칙</button></div>${PROF.games?`<div class="me">${xpBar(PROF.xp)}<p>${PROF.games}판 가운데 ${PROF.wins}번 이겼습니다</p></div>`:''}</div></div>`}
+// 방 코드는 두 덩이로 끊어 보여 준다. 부르고 받아 적기 쉽다
+const codeHtml=c=>`<span>${esc(c.slice(0,3))}</span><span>${esc(c.slice(3))}</span>`;
 const ro=w=>{const c=(w.charCodeAt(w.length-1)-0xac00)%28;return w+(c>0&&c!==8?'으로':'로')};
-const sidePick=(v,k='')=>`<div class="pick ${k}" role="group" aria-label="맡을 쪽">${k?'<span>맡을 쪽</span>':''}${[['','아무거나'],['hum','연구원'],['dop','도플갱어']].map(([i,n])=>`<button class="${v===i?'on':''}" data-a="side" data-v="${i}">${n}</button>`).join('')}</div>`;
-let soloSide=localStorage.getItem('np_side')||'';
+const sidePick=(v,k='')=>`<div class="pick ${k}" role="group" aria-label="맡을 쪽">${[['','아무거나'],['hum','연구원'],['dop','도플갱어']].map(([i,n])=>`<button class="${v===i?'on':''}" data-a="side" data-v="${i}">${n}</button>`).join('')}</div>`;
+let joinTxt='',soloSide=localStorage.getItem('np_side')||'';
 const LVN=['','초급','중급','고급'],LVD=['','느낌대로 움직이고 투표합니다. 처음 하는 사람에게 알맞습니다.','본 것을 기억해 의심하고, 도플갱어는 환풍구로 다니며 목격자를 피합니다.','거짓말을 가려내고 뭉쳐 다닙니다. 도플갱어는 알리바이를 만들고 의심을 떠넘깁니다.'];
 const lvPick=v=>`<div><h3>봇 실력</h3><div class="pick">${[1,2,3].map(i=>`<button class="${v===i?'on':''}" data-a="lv" data-v="${i}">${LVN[i]}</button>`).join('')}</div><p class="mut" style="margin-top:6px">${LVD[v]}</p></div>`;
 let soloLv=+(localStorage.getItem('np_lv')||1);
 function lobbyHtml(){const n=L.players.length;
- return `<div class="lob"><div><div class="cd"><div><p class="mut">방 코드</p><div class="code">${L.code}</div></div><button class="b" data-a="copy">${ic('copy')}초대 링크 복사</button></div>
+ return `<div class="lob"><div><div class="cd"><div><p class="mut">방 코드</p><div class="code">${codeHtml(L.code)}</div></div><button class="b" data-a="copy">${ic('copy')}초대 링크 복사</button></div>
  <div><h3>모인 사람 ${n}명</h3><div class="pl ${n>4?'two':''}">${L.players.map((p,i)=>`<div>${av({ci:i})}<b>${esc(p.name)}</b><small>${p.sid===mySid?'나':p.bot?'봇':RANKS[p.rank].k}${p.sid==='P1'&&p.sid!==mySid?', 방장':''}</small>${isHost&&p.sid!=='P1'?`<button data-a="kick" data-v="${p.sid}" aria-label="${esc(p.name)} 내보내기" title="내보내기">${ic('x')}</button>`:''}</div>`).join('')}${isHost&&n<20?`<button class="add" data-a="bot">${ic('plus')}봇 추가</button>`:''}</div><p class="mut" style="margin-top:8px">이 가운데 <b class="rd">${n<=8?1:n<=14?2:3}명</b>이 도플갱어가 됩니다.</p></div>
  ${isHost?`<div><h3>올라갈 층</h3><div class="pick">${[[6,'6개 층 전부','약 15분'],[4,'짧게 4개 층','약 10분']].map(([m,t,u])=>`<button class="${L.mode===m?'on':''}" data-a="mode" data-v="${m}">${t} <small>${u}</small></button>`).join('')}</div></div>${lvPick(L.lv||1)}${L.players.filter(p=>!p.bot).length===1?`<div><h3>내가 맡을 쪽</h3>${sidePick(L.side||'')}</div>`:''}
  <div class="sp"></div><button class="b main big" data-a="start" ${n<3?'disabled':''}>${n<3?`시작하려면 ${3-n}명이 더 필요해요`:'게임 시작'}</button>`:`<div class="wait"><i></i><p>방장이 시작하기를 기다리는 중입니다.<br><span class="mut">${L.mode===4?'짧은 게임(4개 층)':'6개 층 전부'}, 봇 실력 ${LVN[L.lv||1]}</span></p></div><div class="sp"></div>`}
@@ -147,8 +157,8 @@ function lobbyHtml(){const n=L.players.length;
 function resultHtml(){const R=P.result,r=R.rows.find(r=>r.sid===mySid),o=rankOf(PROF.old||0),w=rankOf(PROF.xp);
  return `<div class="res ${R.win==='human'?'ok':''}"><div><div class="rh">${mask(COLORS[r.ci%20],r.dop)}<div><h1>${R.win==='human'?'연구원 승리':R.win==='dop'?'도플갱어 승리':'아무도 나오지 못했다'}</h1>
  <p>${R.why}</p><p class="mine"><b>${r.win?'이겼습니다.':'졌습니다.'}</b> 나는 ${r.dop?'도플갱어':'연구원'}였습니다.</p></div></div>
- <div class="xpw">${xpBar(PROF.xp,w>o?PROF.xp-RANKS[w].xp:PROF.last)}<p>경험치 <b>+${PROF.last}</b>${w>o?` <b class="up">${josa(RANKS[w].k,'으로/로')} 올랐습니다!</b>`:''}</p></div>
- <div class="rows"><div class="hd"><span>사람</span><span>결말</span><span>고친 장치</span><span>생체 인증</span><span>해친 사람</span><span>맞힌 투표</span></div>${R.rows.map(x=>`<div class="${x.sid===mySid?'win':''} ${x.dop?'dop':''}"><span class="nm">${av(x)}<b>${esc(x.name)}</b>${x.dop?`<em>도플갱어</em>`:''}${x.role?`<small>${ROLES[x.role].n}${x.help?`, 유령으로 ${x.help}번 도움`:''}</small>`:''}${x.last?`<small>마지막 모습 ${esc(x.last)}</small>`:''}</span><span class="ft">${x.fate}</span><span data-l="장치">${x.fix}</span><span data-l="인증">${x.bio}</span><span data-l="해침">${x.kill||0}</span><span data-l="투표">${x.vote||0}</span></div>`).join('')}</div>
+ <div class="xpw">${xpBar(PROF.xp,w>o?PROF.xp-RANKS[w].xp:PROF.last)}<p>경험치 <b class="gain">+${PROF.last}</b>${w>o?` <b class="up">${josa(RANKS[w].k,'으로/로')} 올랐습니다!</b>`:''}</p></div>
+ <div class="rows"><div class="hd"><span>사람</span><span>결말</span><span>고친 장치</span><span>생체 인증</span><span>해친 사람</span><span>맞힌 투표</span></div>${[1,0].map(d=>{const G=R.rows.filter(x=>!!x.dop===!!d);return !G.length?'':`<p class="gp">${d?'도플갱어':'연구원'} ${G.length}명</p>`+G.map(x=>`<div class="${x.sid===mySid?'win':''} ${x.dop?'dop':''}"><span class="nm">${av(x)}<b>${esc(x.name)}</b>${x.sid===mySid?'<em class="i">나</em>':''}${x.role?`<small>${ROLES[x.role].n}${x.help?`, 유령으로 ${x.help}번 도움`:''}</small>`:''}${x.last?`<small>마지막 모습 ${esc(x.last)}</small>`:''}</span><span class="ft">${x.fate}</span><span data-l="장치">${x.fix}</span><span data-l="인증">${x.bio}</span><span data-l="해침">${x.kill||0}</span><span data-l="투표">${x.vote||0}</span></div>`).join('')}).join('')}</div>
  <div class="row">${isHost?'<button class="b main big" data-a="again">대기실로 돌아가기</button>':'<p>방장이 대기실로 돌아가면 이어서 할 수 있어요.</p>'}<button class="b line" data-a="leave">나가기</button></div></div></div>`}
 
 /* ---------- 지금 할 일 ---------- */
@@ -172,6 +182,23 @@ function nextGoal(){
  if(P.bio.done<P.bio.need)return {t:ME.dop?'당신은 인증할 수 없습니다. 사람이 인증하게 만드세요.':'다른 사람이 생체 인증을 하도록 지켜 주세요.',i:ITEM['bio'+f]};
  return {t:'계단이 곧 열립니다.'}}
 const WARN={pow:'주 전원기 고장',gas:'독가스 새는 중',steam:'증기 배관 터짐',com:'통신 두절',lock:'방화문 닫힘'};
+// 바뀐 순간에만 움직인다. 처음 볼 때와 회의 뒤에는 조용히 시작한다
+let was=null,ready={};
+const noDigits=t=>t.replace(/\d+/g,'');
+function moves(){
+ const D=Object.values(P.devs).filter(Boolean).length,n={f:P.f,fi:P.fi,lit:P.lit,dev:D,bio:P.bio.done,esc:P.fin?.esc||0,part:ME.part,ext:ME.ext,fix:ME.st.fix,my:ME.st.bio,todo:noDigits(todo.t),meet:!!P.meet,alive:ME.alive},o=was;was=n;
+ const cell=i=>()=>$$('#tl .sys div')[i],hit=(i,c)=>{const e=cell(i)();pop(e);flash(e,c);burst(e?.querySelector('.ico'),c,8,24)};
+ if(!o||n.meet||o.meet||o.alive!==n.alive)return;
+ if(o.fi!==n.fi){const e=$('#tl .lift .on');an(e,[{transform:'translateX(-104%)'},{transform:'translateX(-40%) scaleX(1.5)',offset:.45},{transform:'translateX(4%) scaleX(.92)',offset:.8},{transform:'none'}],420);return}
+ if(o.f!==n.f)return;
+ const G='rgba(143,224,138,.6)';if(n.lit&&!o.lit)hit(0,G);
+ if(n.dev>o.dev)n.fix>o.fix?fly(ic('wrench'),'#8fe08a',cell(1),()=>hit(1,G)):hit(1,G);
+ if(n.bio>o.bio)n.my>o.my?fly(ic('print'),'#8fe08a',cell(2),()=>hit(2,G)):hit(2,G);
+ if(n.esc>o.esc)hit(0,G);
+ const got=()=>{const e=$('#tr .part');pop(e);flash(e)};if(n.part!=null&&n.part!==o.part)fly('',PARTS[n.part].c,()=>$('#tr .part'),got);if(n.ext&&!o.ext)fly('','#3f7fd1',()=>[...$$('#tr .part')].pop(),got);
+ if(n.todo!==o.todo&&n.part===o.part)flash($('#tr .todo'),'rgba(217,169,78,.42)',900)}
+// 기다리던 능력을 다시 쓸 수 있게 되면 버튼이 튀어 알려 준다
+function readies(){const n={};for(const e of $$(touch?'#tb .pw':'#keys .pw')){const k=noDigits(e.textContent).replace(/초|가능/g,'').trim(),on=touch?!e.disabled:e.classList.contains('on');n[k]=on;if(on&&ready[k]===false){pop(e,1.2);flash(e,'rgba(255,190,170,.6)')}}ready=n}
 function hud(){
  const cell=(i,l,v,k)=>`<div class="${k}">${ic(i)}<b>${v}</b><span>${l}</span></div>`,c=clock(),fin=P.fin,D=Object.values(P.devs),df=D.filter(Boolean).length;todo=nextGoal();{const v=tutView();tutCard(v);if(v)todo={t:v.t,i:v.i}}const E=P.ev,evl=E&&!P.meet?{purge:E.over?'시간을 놓침':cd(E.until,'','초 안에 끝내기'),rollcall:E.done?'점호 끝':`홀에 ${E.n}/${E.need}명, ${cd(E.until,'','초')}`,radiation:ROOMS[E.room]?.n,reserve:`${E.n}/2 고침`,blackout:E.dark>c?'정전 중':''}[E.k]:'';
  html('#tl',fin?`<div class="ph"><span>1층 탈출</span><b data-exp="${fin.open>c?fin.open:fin.until}" data-f="m">${fmt((fin.open>c?fin.open:fin.until)-c)}</b></div><div class="lbl"><span>${fin.open>c?'출구가 열리는 중':'출구가 닫히기까지'}</span></div><div class="sys">${cell('leave','탈출한 사람',`${fin.esc}<s>/${fin.need}명</s>`,'ok')}</div>`
@@ -184,7 +211,7 @@ function hud(){
  const go=ME.alive||!ME.esc,kk=(key,n,on)=>`<span class="${on?'on':''}"><kbd>${key}</kbd>${n}</span>`,tk=(a,n,on,off)=>`<button data-a="${a}" class="${on?'on':''}" ${off?'disabled':''}>${ic(a)}${n}</button>`;
  if(!touch)html('#keys',(pw||sk?`<div class="pws">${sk}${pw}</div>`:'')+`<div class="ks">${go?kk('Shift','뛰기',keys.ShiftLeft||keys.ShiftRight):''}${canPad()?kk('R','단말기',padOn):''}${kk('Tab','수첩')}${kk('M','지도')}${kk('T','말하기')}${kk('V',micOn?'마이크 켜짐':'마이크',micOn)}</div>`);
  if(touch)html('#tb',`<div class="pws">${sk}${pw}</div><div class="ar"><button data-a="run" class="rn ${runOn?'on':''}" aria-pressed="${runOn}">${ic('run')}뛰기</button><button class="act" data-a="act" id="ab">가까이 가세요</button></div>${tk('pad','단말기',padOn&&canPad(),!canPad())}${tk('note','수첩')}${tk('map','지도')}${tk('talk','말하기')}${tk('mic',micOn?'켜짐':'음성',micOn)}`);
- const d=$('#down'),gone=!ME.alive&&performance.now()-deadAt<6500&&performance.now()>=deadAt&&!P.meet,ice=ME.alive&&ME.stun>c&&P.fin&&(ME.ice||c<P.fin.until-85000);d.className=gone||ice?(ME.esc||ice?'on q':'on'):'';html(d,gone?(ME.esc?'<div><h2>탈출했습니다</h2><p>바깥 공기가 느껴집니다.</p></div>':`<div><h2>${ME.fate==='격리됨'?'투표로 격리되었습니다':ME.fate==='잡아먹힘'?'도플갱어에게 잡아먹혔습니다':ME.fate==='독가스'?'독가스에 쓰러졌습니다':ME.fate==='삼켜짐'?'도플갱어에게 삼켜졌습니다':ME.fate==='떠남'?'시설을 떠났습니다':'살해당했습니다'}</h2><p>${ME.dop?'이제 유령이 되어 끝까지 지켜볼 수 있습니다.':'이제 유령입니다. 고장 난 장치를 고쳐 산 사람들을 도울 수 있습니다.'}</p></div>`):ice?`<div><h2>${!ME.ice?'본모습을 드러내는 중':'얼어붙었습니다'}</h2></div>`:'')}
+ const d=$('#down'),gone=!ME.alive&&performance.now()-deadAt<6500&&performance.now()>=deadAt&&!P.meet,ice=ME.alive&&ME.stun>c&&P.fin&&(ME.ice||c<P.fin.until-85000);d.className=gone||ice?(ME.esc||ice?'on q':'on'):'';html(d,gone?(ME.esc?'<div><h2>탈출했습니다</h2><p>바깥 공기가 느껴집니다.</p></div>':`<div><h2>${ME.fate==='격리됨'?'투표로 격리되었습니다':ME.fate==='잡아먹힘'?'도플갱어에게 잡아먹혔습니다':ME.fate==='독가스'?'독가스에 쓰러졌습니다':ME.fate==='삼켜짐'?'도플갱어에게 삼켜졌습니다':ME.fate==='떠남'?'시설을 떠났습니다':'살해당했습니다'}</h2><p>${ME.dop?'이제 유령이 되어 끝까지 지켜볼 수 있습니다.':'이제 유령입니다. 고장 난 장치를 고쳐 산 사람들을 도울 수 있습니다.'}</p></div>`):ice?`<div><h2>${!ME.ice?'본모습을 드러내는 중':'얼어붙었습니다'}</h2></div>`:'');moves();readies()}
 // 숨이 찰 때(산소 부족)와 몸이 느려졌을 때
 const evTired=()=>ME.alive&&ME.slow?`<p class="slow">${ev('cold')?'몸이 얼어 느려졌습니다':'몸이 무겁습니다'}</p>`:ev('thin')&&ME.alive&&!ME.duct?`<p class="air"><i style="width:${Math.round(wind*100)}%"></i><span>${tired?'숨이 찹니다. 잠시 걸으세요':'숨'}</span></p>`:'';
 // 튜토리얼 안내
@@ -198,39 +225,42 @@ function drawChat(){
 let myVote=null,readyId=0;
 function meetUI(){
  const m=P.meet,el=$('#meet');el.classList.toggle('on',!!m);el.dataset.stage=m?.stage||'';$('#hud').hidden=!!m;if(!m){myVote=null;el._k=null;return}
- if(!el._k){el._k=1;el.innerHTML='<div id="mh"></div><div id="ml"></div><div id="mv"></div><form id="mf"><input id="mi" maxlength="120" autocomplete="off" placeholder="모두에게 말하기 (예: 누구 봤어요?)"><button class="b">보내기</button></form>';drawChat()}
- const why=m.type==='body'?`${josa(esc(m.by),'이/가')} ${m.room}에서 ${esc(m.victim)}의 시체를 발견했습니다.`:`${josa(esc(m.by),'이/가')} 비상 회의를 열었습니다.`;
- if(m.stage==='result'){const r=m.res;
-  html('#mh','<h2>투표 결과</h2>');html('#mv',`<div class="stamp ${r.out&&r.dop&&!r.goo?'ok':''}">${r.goo?`${esc(r.name)}, 껍데기만 남았다<br>본체는 달아났다!`:r.out?`${esc(r.name)} 격리<br>${r.dop?'도플갱어였다!':'사람이었다'}`:'아무도 격리하지 않음'}</div><p class="mut" style="padding-bottom:10px">${Object.entries(r.cnt).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`${s==='skip'?'건너뛰기':esc(pl(s)?.name)} ${n}표`).join(', ')||'투표한 사람이 없습니다'}.${r.goo?' 도플갱어가 검은 점액이 되어 환풍구로 달아났습니다. 사람을 삼키기 전에는 사람 모습으로 돌아오지 못합니다.':''}${r.out&&r.dop&&!r.goo&&r.left?` 아직 도플갱어가 ${r.left}명 남았습니다.`:''}${r.out&&!r.dop?' 도플갱어는 아직 우리 사이에 있습니다.':''}</p>`);return}
+ if(!el._k){el._k=1;an(el,[{transform:innerWidth<=620&&innerHeight>innerWidth?'translateY(60px)':'translateX(60px)',opacity:0},{transform:'none',opacity:1}],220);after(90,()=>{pop($('#mh h2'),1.4);cascade($$('#mh p,#ml,#mv,#mf'),{gap:40})});el.innerHTML='<div id="mh"></div><div id="ml"></div><div id="mv"></div><form id="mf"><input id="mi" maxlength="120" autocomplete="off" placeholder="모두에게 말하기 (예: 누구 봤어요?)"><button class="b">보내기</button></form>';drawChat()}
+ if(el._g!==m.stage){el._g=m.stage;if(m.stage==='vote')after(0,()=>cascade($$('#mv .g button'),{gap:18,y:8,ms:160}))}const why=m.type==='body'?`${josa(esc(m.by),'이/가')} ${m.room}에서 ${esc(m.victim)}의 시체를 발견했습니다.`:`${josa(esc(m.by),'이/가')} 비상 회의를 열었습니다.`;
+ if(m.stage==='result'){const r=m.res,fresh=el._r!==m.id;el._r=m.id;
+  html('#mh','<h2>투표 결과</h2>');html('#mv',`<div class="stamp ${r.out&&r.dop&&!r.goo?'ok':''}">${r.goo?`${esc(r.name)}, 껍데기만 남았다<br>본체는 달아났다!`:r.out?`${esc(r.name)} 격리<br>${r.dop?'도플갱어였다!':'사람이었다'}`:'아무도 격리하지 않음'}</div><p class="mut" style="padding-bottom:10px">${Object.entries(r.cnt).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`${s==='skip'?'건너뛰기':esc(pl(s)?.name)} ${n}표`).join(', ')||'투표한 사람이 없습니다'}.${r.goo?' 도플갱어가 검은 점액이 되어 환풍구로 달아났습니다. 사람을 삼키기 전에는 사람 모습으로 돌아오지 못합니다.':''}${r.out&&r.dop&&!r.goo&&r.left?` 아직 도플갱어가 ${r.left}명 남았습니다.`:''}${r.out&&!r.dop?' 도플갱어는 아직 우리 사이에 있습니다.':''}</p>`);
+  // 도장을 먼저 찍고, 설명은 그 뒤에 보여 준다
+  if(fresh){stampIn($('#mv .stamp'),()=>{sfx.slam();shake(el,.5);navigator.vibrate?.(30)});cascade($$('#mv p'),{delay:560})}return}
  const gh=!ME.alive||ME.goo;el.classList.toggle('goo',!!ME.goo);
  html('#mh',`<h2>${m.type==='body'?'시체 발견':'비상 회의'}</h2><p>${why}</p><i class="tbar"><u></u></i><div class="tm"><b data-meet>${fmt(m.end-performance.now())}</b> ${gh?ME.goo?'점액 상태라 지켜볼 수만 있습니다':'유령은 지켜볼 수만 있습니다':m.stage==='talk'?`<span>이야기할 시간</span><span class="sp"></span><button class="b line" data-a="ready" ${readyId===m.id?'disabled':''}>투표로 넘어가기</button>`:`<span>도플갱어라고 생각하는 사람에게 투표하세요${ME.role==='judge'?' (내 표는 두 표)':''}</span>`}</div>`);
- html('#mv',m.stage==='talk'||gh?'':`<div class="g">${P.players.filter(p=>p.sid!==mySid&&p.v&&!p.s&&p.on).map(p=>`<button class="${myVote===p.sid?'on':''}" data-a="vote" data-v="${p.sid}" ${myVote?'disabled':''}>${av(p)}<b>${esc(p.name)}</b>${m.voted.includes(p.sid)?`<em>${ic('check')}투표함</em>`:''}</button>`).join('')}<button class="sk ${myVote==='skip'?'on':''}" data-a="vote" data-v="skip" ${myVote?'disabled':''}>건너뛰기</button></div>`)}
+ html('#mv',m.stage==='talk'||gh?'':`<div class="g ${myVote?'done':''}">${P.players.filter(p=>p.sid!==mySid&&p.v&&!p.s&&p.on).map(p=>`<button class="${myVote===p.sid?'on':''}" data-a="vote" data-v="${p.sid}" ${myVote?'disabled':''}>${av(p)}<b>${esc(p.name)}</b>${m.voted.includes(p.sid)?`<em>${ic('check')}투표함</em>`:''}</button>`).join('')}<button class="sk ${myVote==='skip'?'on':''}" data-a="vote" data-v="skip" ${myVote?'disabled':''}>건너뛰기</button></div>`)}
 
 /* ---------- 창 ---------- */
-let stopGame=null;
-function open(k,o={}){stopGame?.();stopGame=null;panel={k,...o};unlock();held.clear();sfx.click();$('#panel').innerHTML='';$('#panel')._h=null;drawPanel();$('#panel').classList.add('on')}
-function closePanel(){if(!panel)return;stopGame?.();stopGame=null;panel=null;$('#panel').classList.remove('on');$('#panel').innerHTML='';$('#panel')._h=null}
+let stopGame=null,openAt=0;
+function open(k,o={}){stopGame?.();stopGame=null;panel={k,...o};unlock();held.clear();sfx.click();$('#panel').innerHTML='';$('#panel')._h=null;openAt=performance.now();drawPanel();const e=$('#panel');e.classList.add('on');if(!['note','map','cctv','game'].includes(k)&&o.move!==false){e.classList.add('fresh');after(k==='role'?1100:420,()=>e.classList.remove('fresh'))}if(k==='role')tilt(e.firstChild)}
+function closePanel(){if(!panel)return;stopGame?.();stopGame=null;panel=null;$('#panel').classList.remove('on','fresh');$('#panel').innerHTML='';$('#panel')._h=null}
 const shut=`<button class="x" data-a="close" aria-label="닫기">${ic('x')}</button>`;
-const frame=(t,b,{x=true,k='',tabs='',i=''}={})=>`<div class="card ${k}" role="dialog" aria-label="${t.replace(/<[^>]*>/g,'').trim()}"><header>${i?ic(i):''}<h2>${t}</h2>${x?shut:''}</header>${tabs}<div class="bd">${b}</div></div>`;
+const frame=(t,b,{x=true,k='',tabs='',i=''}={})=>`<div class="card ${k}" role="dialog" aria-label="${t.replace(/<[^>]*>/g,'').trim()}"><header>${i?ic(i):''}<h2>${t}</h2>${x?shut:''}</header>${tabs}<div class="bd">${b}</div>${x?'<button class="b shut" data-a="close">닫기</button>':''}</div>`;
 const tabsOf=(p,L)=>`<div class="tabs">${L.map(([k,n])=>`<button class="${p.tab===k?'on':''}" data-a="ptab" data-v="${k}">${n}</button>`).join('')}</div>`;
 // 미션 창: 고치는 기계의 앞판
 function missionPanel(p,el){const g=GAMES[p.g],I=ITEM[p.item],nm=I?(I.n||SN[I.type]||{breaker:'차단기함',bio:'생체 인증기',exit:'출구 인증기'}[I.type]||''):'';
  html(el,`<div class="card mach m-${p.g}" role="dialog" aria-label="${g.t}"><header><i class="led"></i><div><h2>${g.t}</h2>${nm?`<p>${nm}${I.room!=null?', '+ROOMS[I.room].n:''}</p>`:''}</div>${shut}</header><div class="lcd"><span>${g.d}</span><b></b></div><div class="bd"><div class="mg"></div></div></div>`);
  const card=el.firstChild,L=el.querySelector('.lcd span'),S=el.querySelector('.lcd b');let tm;
- const ui={say:(t,k='')=>{L.textContent=t;L.parentNode.className='lcd '+k},step:(n,m)=>S.innerHTML=Array.from({length:m},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join(''),bad:t=>{ui.say(t,'bad');card.classList.remove('shake');void card.offsetWidth;card.classList.add('shake');navigator.vibrate?.(35);clearTimeout(tm);tm=setTimeout(()=>L.parentNode.classList.remove('bad'),1100)}};
- stopGame=g.run(el.querySelector('.mg'),()=>{if(p.won)return;p.won=1;sfx.ok();clearTimeout(tm);ui.say(p.g==='smash'?'부서졌습니다':'정상으로 돌아왔습니다','ok');if(p.g==='palm')ui.say('다 읽었습니다','ok');if(p.g==='order')ui.say('전원이 들어옵니다','ok');card.classList.add('won');navigator.vibrate?.([12,40,12]);setTimeout(()=>{if(panel!==p)return;closePanel();p.fin();relock()},560)},ui)}
+ const ui={say:(t,k='')=>{L.textContent=t;L.parentNode.className='lcd '+k},step:(n,m)=>{S.innerHTML=Array.from({length:m},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('');if(n>(S._n||0))pop(S.children[n-1],3);S._n=n},bad:t=>{ui.say(t,'bad');L.insertAdjacentHTML('afterbegin',ic('warn'));pop(L.firstChild,2.4);shake(card);flash(card,'rgba(226,65,45,.3)',420);navigator.vibrate?.(35);clearTimeout(tm);tm=setTimeout(()=>L.parentNode.classList.remove('bad'),1100)}};
+ stopGame=g.run(el.querySelector('.mg'),()=>{if(p.won)return;p.won=1;sfx.ok();clearTimeout(tm);ui.say(p.g==='smash'?'부서졌습니다':'정상으로 돌아왔습니다','ok');if(p.g==='palm')ui.say('다 읽었습니다','ok');if(p.g==='order')ui.say('전원이 들어옵니다','ok');card.classList.add('won');navigator.vibrate?.([12,40,12]);pop(card,.35);burst(card.querySelector('.led'),'#8fe08a',10,34);pop(card.querySelector('.lcd'),.4);after(300,()=>an(card,[{opacity:1,transform:'none'},{opacity:0,transform:'scale(.94)'}],130,{easing:'ease-in',fill:'forwards'}));setTimeout(()=>{if(panel!==p)return;closePanel();p.fin();relock()},430)},ui)}
 function playGame(g,item,fin){open('game',{g,item,fin})}
 function setBody(h){const p=$('#panel'),o=p.querySelector('.bd'),t=o?.scrollTop||0;html(p,h);const n=p.querySelector('.bd');if(n&&t)n.scrollTop=t}
 const HOW={base:()=>`<p>${INTRO.slice(0,3).join(' ')}</p><ol><li><b>한 층씩 고치며 올라가세요.</b> 차단기를 올려 전원을 켜고, 부품을 찾아 고장 난 장치를 고치고, 중앙 홀에서 생체 인증을 하면 위층 계단이 열립니다.</li><li><b>우리 중 누군가는 도플갱어입니다.</b> 혼자 있는 사람을 죽여 시체를 남기거나, 통째로 삼켜 그 모습을 빼앗습니다. 삼킨 자리에는 검은 점액이 남습니다.</li><li><b>믿었던 사람도 다시 의심하세요.</b> 도플갱어가 모습을 바꾸면 쓰던 모습은 사라지고, 변신을 풀면 다시 나타납니다. 누가 사라졌는지, 언제 당했는지는 아무도 알려 주지 않습니다. 회의에 모인 얼굴을 보고 직접 추리하세요. 천장에서 소리가 나면 누군가 환풍구를 지나가는 중입니다.</li><li><b>단서를 찾으세요.</b> 시체에서 이어지는 <b>발자국</b>은 범인이 달아난 쪽을, <b>찢어진 옷 조각</b>은 범인의 옷 색을 알려 줍니다. 중앙 홀 벽의 <b>출입 기록기</b>에는 어떤 색 옷이 언제 어느 방에 들어갔는지 남습니다. 환풍구로 드나들면 남지 않습니다.</li><li><b>도플갱어는 생체 인증을 통과하지 못합니다.</b> 하지만 사람도 가끔 인식 오류가 나고, 인증한 사람은 한 층을 쉬어야 합니다.</li><li><b>시체를 보면 신고하세요.</b> 모두 모여 이야기하고, 투표로 한 명을 격리합니다. 격리된 사람은 돌아오지 못합니다. 죽은 연구원은 <b>유령이 되어 고장 난 장치를 고치며</b> 산 사람들을 돕습니다. 하지만 <b>변신한 도플갱어를 뽑으면 껍데기만 남고</b>, 본체는 검은 점액이 되어 달아납니다. 다른 사람을 삼키기 전까지는 사람인 척할 수 없으니 뭉쳐 다니세요.</li><li><b>1층 출구가 열리면 도플갱어가 본모습을 드러냅니다.</b> 정해진 수만큼 탈출하면 연구원이 이기고, 막아 내면 도플갱어가 혼자 빠져나갑니다. 본모습은 <b>웅크렸다가 앞으로 몸을 던져 덮칩니다.</b> 웅크리는 순간 옆으로 피하면 놓칩니다.</li></ol>`,dop:()=>`<ul><li><b>사람을 다 죽이면 안 됩니다.</b> 생체 인증을 할 사람이 있어야 출구가 열립니다. 고치는 척, 겁먹은 척하며 1층까지 함께 올라가세요.</li><li><b>천장 환풍구로 다닐 수 있습니다.</b> 환풍구 아래에서 올라가면 통로를 기어 빠르게 옮겨 다니고, 안에서는 아무에게도 보이지 않습니다. 다만 기어가는 소리가 아래로 들리고, 드나드는 모습을 들키면 끝입니다.</li><li><b>변신은 언제든 풀고 다시 할 수 있습니다.</b> 하지만 그 자리에 점액이 남고, 누가 보면 들킵니다.</li><li><b>변신한 채로 투표에 뽑히면 죽지 않습니다.</b> 점액이 되어 달아나고, 혼자 있는 사람을 삼키면 그 모습으로 돌아옵니다. 원래 모습으로 뽑히면 그대로 격리됩니다.</li><li><b>마지막에 본모습이 되면 덮치기를 씁니다.</b> 바라보는 쪽으로 6미터쯤 날아가 닿은 사람을 잡아먹습니다. 놓치면 잠깐 비틀거립니다.</li></ul>`,
  sabo:()=>`<p>층마다 다섯 가지가 있습니다. 도플갱어가 앞까지 가서 직접 부숴야 하고, 누구나 고칠 수 있습니다.</p><ul><li><b>주 전원기:</b> 층 전체가 정전됩니다. 전원기를 고쳐야 불이 들어옵니다.</li><li><b>독가스 탱크:</b> 가스가 퍼지고, 모두 20초 마시면 죽습니다. 밸브를 잠그거나 멀리 피하세요. 도플갱어도 기침은 하지만 죽지 않습니다.</li><li><b>증기 배관:</b> 하얀 증기로 앞이 보이지 않습니다.</li><li><b>통신 중계기:</b> 지도와 CCTV, 비상 회의를 쓸 수 없습니다.</li><li><b>방화문 제어반:</b> 방문이 모두 닫혀 14초 동안 갇힙니다.</li></ul>`,
  role:()=>`<p>판마다 직책을 하나씩 받습니다. 누가 어떤 직책인지는 스스로 말하기 전에는 알 수 없고, 도플갱어는 다른 직책이라고 거짓말할 수 있습니다.${touch?'':' 능력은 <kbd>G</kbd> 키로 씁니다.'}</p>${[0,1].map(d=>`<h3>${d?'도플갱어':'연구원'}</h3><ul class="rl">${Object.values(ROLES).filter(r=>!!r.d===!!d).map(r=>`<li>${ic(r.i)}<div><b>${r.n}</b>${r.t}</div></li>`).join('')}</ul>`).join('')}`,
  ev:()=>`<p>지하 5층을 뺀 층마다 이상 현상이 하나씩 벌어집니다. 판마다 아래 ${Object.keys(EVENTS).length}가지 가운데 겹치지 않게 정해집니다.</p><ul class="rl">${Object.values(EVENTS).map(e=>`<li>${ic(e.i)}<div><b>${e.n}</b>${e.t}</div></li>`).join('')}</ul>`,
- key:()=>touch?`<dl><dt>걷기</dt><dd>왼쪽 아래 아무 곳이나 대고 밉니다. 손가락 자리에 동그라미가 생깁니다.</dd><dt>뛰기</dt><dd><b>뛰기</b> 버튼을 한 번 누르면 계속 뛰고, 다시 누르면 걷습니다. 뛰면 발소리가 커집니다.</dd><dt>둘러보기</dt><dd>오른쪽을 밉니다. 버튼 위에서 밀어도 됩니다.</dd><dt>조사하기</dt><dd>사람이나 장치에 가까이 가면 큰 버튼이 노랗게 켜지고 할 수 있는 일이 나옵니다.</dd><dt>직책의 능력</dt><dd>쓸 수 있는 직책이면 오른쪽 위에 버튼이 나옵니다.</dd><dt>단말기</dt><dd>지도와 갈 곳이 나오는 단말기를 꺼내거나 넣습니다.</dd><dt>말하기</dt><dd>가까운 사람에게 말합니다. 봇도 알아듣고 대답합니다.</dd></dl><p class="mut">시선 속도와 버튼 크기는 설정에서 바꿀 수 있습니다. 휴대폰은 가로로 돌리면 더 넓게 보입니다.</p>`:`<dl>${[['W A S D','걷기'],['Shift','누르고 있는 동안 뛰기. 발소리가 커집니다'],['마우스','둘러보기'],['E','조사하기, 고치기, 신고하기'],['R','단말기 꺼내기, 넣기'],['Tab','수첩'],['M','지도'],['T','가까운 사람에게 말하기. 봇도 알아듣고 대답합니다'],['V','마이크 켜고 끄기'],['Q','도플갱어: 죽이기, 덮치기 / 연구원: 소화기 뿌리기'],['F','도플갱어: 삼키기'],['G','직책의 능력 쓰기'],['C','도플갱어: 변신하기, 풀기']].map(([k,t])=>`<dt>${k.split(' ').map(x=>`<kbd>${x}</kbd>`).join('')}</dt><dd>${t}</dd>`).join('')}</dl>`};
+ key:()=>touch?`<dl><dt>걷기</dt><dd>왼쪽 아래 아무 곳이나 대고 밉니다. 손가락 자리에 동그라미가 생깁니다.</dd><dt>뛰기</dt><dd><b>뛰기</b> 버튼을 한 번 누르면 계속 뛰고, 다시 누르면 걷습니다. 뛰면 발소리가 커집니다.</dd><dt>둘러보기</dt><dd>오른쪽을 밉니다. 버튼 위에서 밀어도 됩니다.</dd><dt>조사하기</dt><dd>사람이나 장치에 가까이 가면 큰 버튼이 노랗게 켜지고 할 수 있는 일이 나옵니다.</dd><dt>직책의 능력</dt><dd>쓸 수 있는 직책이면 오른쪽 위에 버튼이 나옵니다.</dd><dt>단말기</dt><dd>지도와 갈 곳이 나오는 단말기를 꺼내거나 넣습니다.</dd><dt>말하기</dt><dd>가까운 사람에게 말합니다. 봇도 알아듣고 대답합니다.</dd></dl><p class="mut">시선 속도와 버튼 크기는 설정에서 바꿀 수 있습니다. 휴대폰은 가로로 돌리면 더 넓게 보입니다.</p>`:`<dl>${[['W A S D','걷기'],['Shift','누르고 있는 동안 뛰기. 발소리가 커집니다'],['마우스','둘러보기'],['E','조사하기, 고치기, 신고하기'],['R','단말기 꺼내기, 넣기'],['Tab','수첩'],['M','지도'],['T','가까운 사람에게 말하기. 봇도 알아듣고 대답합니다'],['V','마이크 켜고 끄기'],['Q','도플갱어: 죽이기, 덮치기 / 연구원: 소화기 뿌리기'],['F','도플갱어: 삼키기'],['G','직책의 능력 쓰기'],['C','도플갱어: 변신하기, 풀기'],['Esc','설정, 게임에서 나가기']].map(([k,t])=>`<dt>${k.split(' ').map(x=>`<kbd>${x}</kbd>`).join('')}</dt><dd>${t}</dd>`).join('')}</dl>`};
 function drawPanel(){
  const p=panel;if(!p)return;const el=$('#panel');
  if(p.k==='game'){if(!el._h)missionPanel(p,el);return}
  if(p.k==='how'){p.tab=p.tab||'base';return setBody(frame('게임 방법',`<div class="how">${HOW[p.tab]()}</div>`,{i:'help',tabs:tabsOf(p,[['base','기본'],['key','조작'],['role','직책'],['ev','현상'],['dop','도플갱어'],['sabo','설비']])}))}
  if(p.k==='set')return setBody(frame('설정',`${rng('vol','효과음','sound',0,1,.05,getVol(),Math.round(getVol()*100))}${rng('mus','배경 음악','star',0,1,.05,getMus(),Math.round(getMus()*100))}${rng('sen','시선 속도','eye',.3,2.5,.1,sens,Math.round(sens*100))}${touch?rng('big','버튼 크기','size',.8,1.3,.05,big,Math.round(big*100)):''}${!document.fullscreenEnabled&&touch?'<p class="mut" style="margin-top:14px">아이폰에서 넓게 보려면 사파리의 공유 버튼에서 "홈 화면에 추가"를 누른 뒤 그 아이콘으로 여세요.</p>':''}<div class="row" style="margin-top:20px">${document.fullscreenEnabled?`<button class="b line" data-a="full">${ic('full')}전체 화면</button>`:''}<button class="b line" data-a="how">${ic('help')}게임 방법</button>${inGame()?`<button class="b line" data-a="leave">${ic('leave')}게임에서 나가기</button>`:''}</div>`,{i:'gear'}));
+ if(p.k==='bots')return setBody(frame('봇과 게임하기',`<h3>봇 실력</h3><div class="pick eq">${[1,2,3].map(i=>`<button class="${soloLv===i?'on':''}" data-a="lv" data-v="${i}">${LVN[i]}</button>`).join('')}</div><p class="mut lvd">${LVD[soloLv]}</p><h3>내가 맡을 쪽</h3>${sidePick(soloSide,'eq')}<button class="b main big go botgo" data-a="solo">봇 7명과 시작하기</button>`,{i:'person'}));
  if(!P)return;
  if(p.k==='role')return setBody(frame(ME.dop?'당신은 도플갱어입니다':'당신은 연구원입니다',`${mask(COLORS[ME.ci%20],ME.dop)}<div class="intro"><p>${INTRO.join(' ')}</p></div>${ME.dop?`<p><b>사람인 척하세요.</b> 혼자 있는 사람을 죽이거나 삼키고, 삼킨 사람의 모습을 빼앗을 수 있습니다. 하지만 생체 인증은 사람만 통과합니다. 1층 출구가 열릴 때까지 몇 명은 살려 두고, 마지막에 혼자 빠져나가세요.</p>${ME.mates.length?`<p style="margin-top:10px"><b>같은 편: ${ME.mates.map(s=>esc(pl(s).name)).join(', ')}</b></p>`:''}`:`<p><b>시설을 고치며 1층까지 올라가 탈출하세요.</b> 우리 중 ${P.players.length<=8?'한 명':P.players.length<=14?'두 명':'세 명'}은 도플갱어입니다. 혼자 다니지 말고, 누가 사라지는지 살펴보세요.</p>`}${roleCard()}<button class="b main big go" style="width:100%;margin-top:16px" data-a="close">시작하기</button>`,{x:false,k:'role '+(ME.dop?'dp':'')}));
  if(p.k==='rec'){const R=ME.rec,c=clock();return setBody(frame('출입 기록',`<p style="margin-bottom:10px">문이 스스로 남긴 기록입니다. 이름은 없고 옷 색의 계열만 남습니다. 환풍구로 들어온 사람은 찍히지 않습니다.</p>${!litNow()||noCom()?`<b>${noCom()?'통신이 끊겨':'전원이 꺼져'} 기록을 볼 수 없습니다.</b>`:R?.L.length?`<ol class="rc">${[...R.L].reverse().map(q=>`<li><time>${Math.max(1,Math.round((c-q.t)/1000))}초 전</time><b>${ROOMS[q.r].n}</b><span class="tn t${q.w}">${TONE(q.w)}</span></li>`).join('')}</ol>`:'<p class="mut">아직 이 층의 방에 들어간 사람이 없습니다.</p>'}<p class="mut" style="margin-top:12px">따뜻한 색: ${TONES[1]}<br>차가운 색: ${TONES[0]}</p>`,{i:'log'}))}
@@ -253,28 +283,35 @@ let formAsk=0;
 const canPad=()=>inGame()&&!P.meet&&ME.alive&&!ME.duct&&!(P.fin&&ME.dop)&&!ME.goo;
 function togglePad(){if(!canPad())return;padOn=!padOn;try{localStorage.setItem('np_pad',padOn?'1':'0')}catch(e){}sfx.click();hud()}
 let runOn=false;
+// 빠진 칸을 붉게 흔들어 알려 준다
+function oops(q){sfx.bad();setTimeout(()=>{const e=$(q);e?.classList.add('no');e?.focus();shake(e,.7);shake($('.err'),.4);e?.addEventListener('input',()=>e.classList.remove('no'),{once:true})},20)}
+// 할 수 없는 일을 눌렀을 때: 까닭이 적힌 글이 고개를 젓는다
+let nopeAt=0;function nope(e){const n=performance.now();if(!e||n-nopeAt<280)return;nopeAt=n;sfx.nope();shake(e,.8);flash(e,'rgba(226,96,79,.5)',360);navigator.vibrate?.(20)}
 const A={
  pad:()=>togglePad(),run:()=>{runOn=!runOn;sfx.click();hud()},
- create:()=>begin(rid(5),true,!!Q.get('local')),solo:()=>{const go=()=>{for(let i=HOST.lobby.players.length;i<8;i++)addBot();setLv(soloLv);HOST.lobby.side=soloSide;startGame()};if(tut()&&isHost){endTut();backToLobby();setTimeout(go,60)}else begin(rid(5),true,true,go)},side:v=>{soloSide=v||'';try{localStorage.setItem('np_side',soloSide)}catch(e){}if(isHost&&L)setSide(soloSide);else render()},
+ create:()=>begin(rid(5),true,!!Q.get('local')),bots:()=>{err='';render();open('bots')},solo:()=>{closePanel();const go=()=>{for(let i=HOST.lobby.players.length;i<8;i++)addBot();setLv(soloLv);HOST.lobby.side=soloSide;startGame()};if(tut()&&isHost){endTut();backToLobby();setTimeout(go,60)}else begin(rid(5),true,true,go)},side:v=>{soloSide=v||'';try{localStorage.setItem('np_side',soloSide)}catch(e){}if(isHost&&L)setSide(soloSide);else render()},
  tut:v=>{const go=()=>{for(let i=HOST.lobby.players.length;i<6;i++)addBot();HOST.lobby.lv=1;startGame({tut:{},side:v,role:v==='dop'?'forger':'analyst'});startTut(v,{me,touch:()=>touch,pad:()=>padOn||panel?.k==='map',said:()=>saidN})};if(tut()&&isHost){endTut();backToLobby();setTimeout(go,60)}else begin(rid(5),true,true,go)},
  skill:()=>doSkill(),lv:v=>{soloLv=+v;try{localStorage.setItem('np_lv',v)}catch(e){}if(isHost&&L)setLv(+v);else render()},classic:()=>location.href=location.origin+location.pathname.replace(/[^/]*$/,'')+'classic.html',
- join:v=>{const c=(v||$('#jc')?.value||'').trim().toUpperCase();if(c.length<4){err='방 코드를 적어 주세요.';return render()}begin(c,false,!!Q.get('local'))},
+ join:v=>{const c=codeOf(v||$('#jc')?.value);if(c.length<4){err=c?'방 코드가 짧습니다. 받은 코드를 다시 확인해 주세요.':'방 코드를 적어 주세요.';render();oops('#jc');return}begin(c,false,!!Q.get('local'))},
  how:()=>open('how'),full:()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})},set:()=>open('set'),close:()=>{closePanel();relock()},leave:()=>{if(isHost)net?.send({t:'bye'});setTimeout(()=>location.href=location.origin+location.pathname+(Q.get('dev')?'?dev=1':''),isHost?250:0)},
- copy:async()=>{const u=invite();try{await navigator.clipboard.writeText(u);const b=$('[data-a=copy]');b.textContent='복사했어요. 붙여넣어 보내세요';setTimeout(()=>{$('#screen')._h=null;render()},2200)}catch(e){prompt('이 링크를 복사해 보내세요',u)}},
+ copy:async()=>{const u=invite();try{await navigator.clipboard.writeText(u);const b=$('[data-a=copy]');b.innerHTML=ic('check')+'복사했어요. 붙여넣어 보내세요';b.classList.add('did');pop(b,.7);burst(b,'#8fe08a',12);setTimeout(()=>{$('#screen')._h=null;render()},2200)}catch(e){prompt('이 링크를 복사해 보내세요',u)}},
  kick:v=>removePlayer(v),mode:v=>setMode(+v),bot:()=>addBot(),start:()=>startGame(),again:()=>backToLobby(),
  ptab:v=>{panel.tab=v;drawPanel();const b=$('#panel .bd');if(b)b.scrollTop=0},fix:v=>{const item=panel.item;closePanel();act({type:'fix',item,fake:!!v});relock()},test:v=>{act({type:'test',item:panel.item,to:v});closePanel();relock()},
  morph:v=>ME?.may&&act({type:'morph',yes:!!v}),form:()=>{if(!ME?.form||!ME.alive||P.fin||P.meet||panel||ME.cd.form>clock())return;const f=ME.form,n=performance.now();if(f.gone&&n>formAsk){formAsk=n+6000;return feed(`${josa(f.name,'은/는')} 지난 회의에 없던 얼굴이라 의심받을 수 있습니다. 그래도 바꾸려면 한 번 더 누르세요.`,'me bad',6000)}formAsk=0;act({type:'form'})},kill:()=>doPower('kill'),eat:()=>doPower('eat'),spray:()=>doPower('kill'),knock:()=>act({type:'knock'}),
  ready:()=>{act({type:'ready'});readyId=P.meet.id;meetUI()},vote:v=>{myVote=v;act({type:'vote',to:v});meetUI()},
- note:()=>open('note'),map:()=>open('map'),talk:()=>openChat(),mic:()=>toggleMic(),act:()=>doAct(),say:v=>{saidN++;act({type:'say',text:v});closeChat()}};let saidN=0;
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled){initAudio();A[b.dataset.a]?.(b.dataset.v);return}if(e.target.id==='panel'&&panel&&!['role','game'].includes(panel.k))A.close()});
-document.addEventListener('input',e=>{if(e.target.type==='range'){const q=e.target,v=+q.value,o=q.nextElementSibling;q.style.setProperty('--v',(v-q.min)/(q.max-q.min)*100+'%');if(o?.tagName==='OUTPUT')o.textContent=Math.round(v*100)}if(e.target.id==='nm')PROF.name=e.target.value.slice(0,10);if(e.target.id==='vol')setVol(+e.target.value);if(e.target.id==='mus')setMus(+e.target.value);if(e.target.id==='sen'){sens=+e.target.value;localStorage.setItem('np_sens',sens)}if(e.target.id==='big'){big=+e.target.value;localStorage.setItem('np_big',big);fitUi()}});
+ note:()=>open('note'),map:()=>open('map'),talk:()=>openChat(),mic:()=>toggleMic(),act:()=>doAct(),more:()=>{$('#qk')._h=null;quick(99);$('#ci').focus({preventScroll:true})},say:v=>{saidN++;act({type:'say',text:v});closeChat()}};let saidN=0;
+// 누른 것이 골라졌으면 그 버튼이 튄다. 화면을 다시 그렸을 수 있어 새로 찾는다
+function press(b){const {a,v}=b.dataset;initAudio();A[a]?.(v);if(['lv','side','mode','vote','run','pad','mic'].includes(a)){setTimeout(()=>pop($$(`[data-a="${a}"]`).find(x=>x.dataset.v===v&&x.classList.contains('on')),a==='vote'?.6:.8),20)}else if(b.closest('#tb')&&b.isConnected)tap(b)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)return press(b);if(e.target.id==='panel'&&panel&&!['role','game'].includes(panel.k))A.close()});
+document.addEventListener('input',e=>{if(e.target.type==='range'){const q=e.target,v=+q.value,o=q.nextElementSibling;q.style.setProperty('--v',(v-q.min)/(q.max-q.min)*100+'%');if(o?.tagName==='OUTPUT')o.textContent=Math.round(v*100)}if(e.target.id==='nm')PROF.name=e.target.value.slice(0,10);if(e.target.id==='jc')joinTxt=e.target.value;if(e.target.id==='vol')setVol(+e.target.value);if(e.target.id==='mus')setMus(+e.target.value);if(e.target.id==='sen'){sens=+e.target.value;localStorage.setItem('np_sens',sens)}if(e.target.id==='big'){big=+e.target.value;localStorage.setItem('np_big',big);fitUi()}});
 // 버튼이 화면 밖으로 나가지 않는 만큼만 키운다
 const fitUi=()=>{const w=innerWidth,h=innerHeight,p=w>=700&&h>=600;document.body.style.setProperty('--ui',Math.min(big,(w-28)/(p?424:326),h/(p?330:270)))};addEventListener('resize',fitUi);fitUi();
 document.addEventListener('submit',e=>{e.preventDefault();const i=e.target.querySelector('input');if(i.value.trim()){saidN++;act({type:'say',text:i.value})}i.value='';if(e.target.id==='cf')closeChat()});
 
 /* ---------- 말하기와 음성 ---------- */
 let chatting=false,micOn=false;const streams={};
-function openChat(){if(!inGame()||P.meet)return;unlock();chatting=true;document.body.classList.add('chatting');html('#qk',QUICK.map(q=>`<button type="button" data-a="say" data-v="${q}">${q}</button>`).join(''));$('#cf').hidden=false;drawChat();$('#ci').focus({preventScroll:true})}
+const quick=n=>html('#qk',QUICK.slice(0,n).map(q=>`<button type="button" data-a="say" data-v="${q}">${q}</button>`).join('')+(n<QUICK.length?`<button type="button" data-a="more">${ic('plus')}다른 말</button>`:''));
+function openChat(){if(!inGame()||P.meet)return;unlock();chatting=true;document.body.classList.add('chatting');quick(4);$('#cf').hidden=false;drawChat();$('#ci').focus({preventScroll:true})}
 function closeChat(){if(!chatting)return;chatting=false;document.body.classList.remove('chatting');$('#cf').hidden=true;$('#ci').blur();drawChat();relock()}
 async function toggleMic(){if(!net)return;if(micOn){net.stopMic();micOn=false}else try{await net.startMic();micOn=true;feed(ME?.dop?'마이크를 켰습니다. 모습을 바꿔도 목소리는 그대로이니 조심하세요.':'마이크를 켰습니다. 가까이 있는 사람에게 들립니다.','me')}catch(e){feed('마이크를 쓸 수 없어요. 브라우저의 마이크 권한을 확인해 주세요.','me bad')}if(P)hud()}
 function onStream(s,id){let a=streams[id];if(!a){a=streams[id]=new Audio();a.autoplay=true}a.srcObject=s;a.play().catch(()=>{})}
@@ -284,11 +321,15 @@ function voiceMix(){for(const id in streams){const p=P?.players.find(x=>x.net===
 /* ---------- 조작 ---------- */
 const keys={};const look={x:0,y:0};let stick={x:0,y:0},runK=.45;const sv={x:0,y:0};const cv=$('#cv');
 const locked=()=>document.pointerLockElement===cv;
-const unlock=()=>{if(locked())document.exitPointerLock();for(const k in keys)keys[k]=false};
+let mine=false;
+// 게임 중에 Esc를 누르면 다른 게임처럼 설정과 나가기가 있는 창이 뜬다
+const menu=()=>{if(inGame()&&!panel&&!P.meet&&!chatting&&!touch)open('set')};
+const unlock=()=>{if(locked()){mine=true;document.exitPointerLock()}for(const k in keys)keys[k]=false};
 const relock=()=>{if(!touch&&inGame()&&!panel&&!P.meet&&!chatting)try{cv.requestPointerLock()?.catch?.(()=>{})}catch(e){}};
 addEventListener('keydown',e=>{
  const typing=/INPUT|TEXTAREA/.test(document.activeElement?.tagName)&&document.activeElement.type!=='range';
- if(e.code==='Escape'){if(chatting)closeChat();else if(panel&&panel.k!=='role'){closePanel()}return}
+ if(e.code==='Escape'){if(performance.now()-openAt<250)return;if(chatting)closeChat();else if(panel){if(panel.k!=='role')closePanel()}else menu();return}
+ if(e.code==='Enter'&&!e.isComposing&&['jc','nm'].includes(document.activeElement?.id)){const c=Q.get('room');if(document.activeElement.id==='jc'||c){e.preventDefault();A.join(c||undefined)}return}
  if(typing||!inGame())return;
  if(panel){if(e.code==='Tab'&&panel.k==='note'||e.code==='KeyM'&&panel.k==='map'||e.code==='KeyE'&&!['role','game'].includes(panel.k)){e.preventDefault();A.close()}return}
  if(P.meet)return;if(e.ctrlKey||e.metaKey||e.altKey)return;
@@ -302,7 +343,7 @@ cv.addEventListener('pointerdown',e=>{if(!inGame())return;initAudio();if(e.point
 const SLOP=18;$('#tb').addEventListener('pointerdown',e=>{if(!drag&&e.pointerType!=='mouse')drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,b:1}});
 // 천천히 밀면 섬세하게, 빠르게 밀면 많이 돈다
 function swipe(e){let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(drag.b){if(Math.hypot(dx,dy)<=SLOP)return;drag.b=0;dx=dy=0}const v=Math.hypot(dx,dy)/Math.max(4,e.timeStamp-drag.t),k=.0056*sens*clamp(.72+v*.5,.72,1.75);look.x+=dx*k;look.y+=dy*k*.8;drag.x=e.clientX;drag.y=e.clientY;drag.t=e.timeStamp}
-let lockAt=0;document.addEventListener('pointerlockchange',()=>lockAt=performance.now());
+let lockAt=0;document.addEventListener('pointerlockchange',()=>{lockAt=performance.now();if(locked()){mine=false;return}const m=mine;mine=false;if(!m&&document.hasFocus())menu()});
 addEventListener('pointermove',e=>{if(locked()){if(performance.now()-lockAt<120||Math.abs(e.movementX)+Math.abs(e.movementY)>350)return;me.yaw-=e.movementX*.0021*sens;me.pitch=clamp(me.pitch-e.movementY*.0021*sens,-1.35,1.35)}else if(drag&&e.pointerId===drag.id){if(e.pointerType==='touch')return swipe(e);const k=.004*sens;me.yaw-=(e.clientX-drag.x)*k;me.pitch=clamp(me.pitch-(e.clientY-drag.y)*k,-1.35,1.35);drag.x=e.clientX;drag.y=e.clientY}});
 for(const t of ['pointerup','pointercancel'])addEventListener(t,e=>{if(drag?.id===e.pointerId)drag=null});
 // 왼쪽 아래 어디를 짚어도 그 자리가 걷기 동그라미가 되고, 손가락이 멀어지면 동그라미가 따라온다
@@ -322,7 +363,7 @@ for(const t of ['pointerdown','touchend','keydown'])addEventListener(t,()=>initA
 // 두 손가락을 함께 쓰면 브라우저가 클릭을 만들어 주지 않으므로, 손을 떼는 순간 직접 처리한다
 const starts={};
 document.addEventListener('touchstart',e=>{for(const t of e.changedTouches)starts[t.identifier]=[t.clientX,t.clientY]},{passive:true,capture:true});
-document.addEventListener('touchend',e=>{const b=e.target.closest?.('[data-a]');for(const t of e.changedTouches){const o=starts[t.identifier];delete starts[t.identifier];if(!b||!o||t.target!==e.target)continue;if(e.cancelable)e.preventDefault();if(b.disabled||Math.hypot(t.clientX-o[0],t.clientY-o[1])>(b.closest('#tb')?SLOP:14))continue;initAudio();if(b.closest('#tb'))navigator.vibrate?.(9);A[b.dataset.a]?.(b.dataset.v)}},{passive:false});
+document.addEventListener('touchend',e=>{const b=e.target.closest?.('[data-a]');for(const t of e.changedTouches){const o=starts[t.identifier];delete starts[t.identifier];if(!b||!o||t.target!==e.target)continue;if(e.cancelable)e.preventDefault();if(Math.hypot(t.clientX-o[0],t.clientY-o[1])>(b.closest('#tb')?SLOP:14))continue;if(b.disabled){if(b.closest('#tb'))nope(b);continue}if(b.closest('#tb'))navigator.vibrate?.(9);press(b)}},{passive:false});
 for(const t of ['gesturestart','dblclick','contextmenu'])document.addEventListener(t,e=>e.preventDefault());
 // 화면 키보드가 올라오면 입력칸을 그 위로 올린다
 const vv=window.visualViewport;const kb=()=>{const k=Math.max(0,innerHeight-vv.height-vv.offsetTop),on=k>90;document.body.style.setProperty('--kb',(on?k:0)+'px');document.body.classList.toggle('kb',on);if(on&&vv.offsetTop)scrollTo(0,0)};if(vv){vv.addEventListener('resize',kb);vv.addEventListener('scroll',kb)}
@@ -361,7 +402,7 @@ function aimText(a){
  case 'ext':return P.items[i.id]?null:ME.dop?no('차가워서 만질 수 없음'):ME.ext?no('이미 소화기를 들고 있음'):[k+'냉각 소화기 챙기기'];
  case 'exit':return !P.fin?no('봉쇄된 출구'):ME.dop?no('마지막에 혼자 나갈 문'):P.fin.open>c?no(cd(P.fin.open,'문이 열리기까지 ','초')):[k+'탈출하기'];
  case 'table':return P.fin?null:ME.meets<1?no('비상 회의를 이미 열었음'):noCom()?no('통신이 끊겨 회의를 열 수 없음'):P.meetCd>c?no(cd(P.meetCd,'비상 회의까지 ','초')):[k+'비상 회의 열기']}}
-function doAct(){const a=aim,x=aimText(a);if(P&&!ME.alive&&!a)return A.knock();if(!a||!x||x[0].includes('<em>'))return;if(a.c){seenC.add(a.c.id);return act({type:'clue',id:a.c.id})}if(!ME.alive){const i=a.i;return playGame(i.type==='dev'?['wire','seq','timing'][i.k]:{pow:'wire',gas:'valve',steam:'valve',com:'wave',lock:'seq'}[i.type],i.id,()=>act({type:'gfix',item:i.id}))}if(a.b)return act({type:'report',to:a.b.id});
+function doAct(){const a=aim,x=aimText(a);if(P&&!ME.alive&&!a)return A.knock();if(!a||!x)return;const pr=touch?$('#ab'):$('#prompt div');if(x[0].includes('<em>'))return nope(pr);tap(pr);if(a.c){seenC.add(a.c.id);return act({type:'clue',id:a.c.id})}if(!ME.alive){const i=a.i;return playGame(i.type==='dev'?['wire','seq','timing'][i.k]:{pow:'wire',gas:'valve',steam:'valve',com:'wave',lock:'seq'}[i.type],i.id,()=>act({type:'gfix',item:i.id}))}if(a.b)return act({type:'report',to:a.b.id});
  const i=a.i,go=(t,o)=>act({type:t,item:i.id,...o});
  if(SABO.includes(i.type))return down(i.type)===i.id?playGame({pow:'wire',gas:'valve',steam:'valve',com:'wave',lock:'seq'}[i.type],i.id,()=>go('mend')):playGame('smash',i.id,()=>go('smash'));
  switch(i.type){
@@ -369,7 +410,7 @@ function doAct(){const a=aim,x=aimText(a);if(P&&!ME.alive&&!a)return A.knock();i
  case 'breaker':return playGame('order',i.id,()=>go('power'));case 'bio':return playGame('palm',i.id,()=>go('bio'));case 'exit':return playGame('palm',i.id,()=>go('esc'));
  case 'rec':go('rec');return open('rec');case 'log':go('log');return open('log',{item:i.id});case 'cctv':return open('cctv',{item:i.id});case 'test':return open('test',{item:i.id});
  case 'table':return go('meeting');default:return go(i.type)}}
-function doPower(type){if(inGame()&&!ME.alive&&type==='kill')return A.knock();if(!inGame()||ME.duct||!ME.alive||P.meet||panel||ME.goo&&type==='kill')return;const spray=!ME.dop&&ME.ext&&P.fin;if(!spray&&(!ME.dop||ME.cd.kill>clock()))return;if(ME.dop&&P.fin)return type==='kill'&&!(ME.stun>clock())?act({type:'pounce',yaw:me.yaw}):null;let t=null,bd=spray?6:3.3;const fx=-Math.sin(me.yaw),fz=-Math.cos(me.yaw);
+function doPower(type){if(inGame()&&!ME.alive&&type==='kill')return A.knock();if(!inGame()||ME.duct||!ME.alive||P.meet||panel||ME.goo&&type==='kill')return;const spray=!ME.dop&&ME.ext&&P.fin;if(!spray&&(!ME.dop||ME.cd.kill>clock()))return ME.dop?nope($$('.pws .pw').find(e=>/죽이기|덮치기/.test(e.textContent)===(type==='kill')&&/죽이기|덮치기|삼키기/.test(e.textContent))):null;if(ME.dop&&P.fin)return type==='kill'&&!(ME.stun>clock())?act({type:'pounce',yaw:me.yaw}):null;let t=null,bd=spray?6:3.3;const fx=-Math.sin(me.yaw),fz=-Math.cos(me.yaw);
  for(const p of P.players){const a=ag.get(p.sid);if(!a||!p.v||p.d||ME.mates.includes(p.sid))continue;const dx=a.g.position.x-me.x,dz=a.g.position.z-me.z,d=Math.hypot(dx,dz);if(d<bd&&(dx*fx+dz*fz)/(d||1)>(touch?.2:.4)){bd=d;t=p}}
  t?act({type:spray?'spray':type,to:t.sid}):feed('바로 앞에 사람이 있어야 합니다.','me bad',2200)}
 
@@ -461,10 +502,10 @@ function loop(t){
  world.frame(dt,game?(!litNow()||!!P.fin)&&!P.meet:screen==='home',!!P?.fin&&game,flick-t,fog);
  drawTags(t);
  if(game){
-  aim=findAim();const x=aimText(aim);html('#prompt',touch?'':x?x.map(y=>`<div>${y}</div>`).join(''):locked()||panel||chatting?'':'<div><em>화면을 누르면 마우스로 둘러볼 수 있습니다</em></div>');$('#cross').style.opacity=panel||touch&&padOn&&world.pad.visible?0:aim?1:.55;
+  aim=findAim();const x=aimText(aim);html('#prompt',touch?'':x?x.map(y=>`<div>${y}</div>`).join(''):locked()||panel||chatting?'':'<div><em>화면을 누르면 마우스로 둘러볼 수 있습니다</em></div>');$('#cross').classList.toggle('hit',!!x&&!x[0].includes('<em>'));$('#cross').style.opacity=panel||touch&&padOn&&world.pad.visible?0:aim?1:.55;
   if(touch){const b=$('#ab');if(b){const y=x?.[0].replace(/<[^>]+>/g,'')||'가까이 가세요';if(b.textContent!==y)b.textContent=y;b.disabled=!x||x[0].includes('<em>')}}
   if(panel&&(panel.k==='map'||panel.k==='cctv')){const c=$('#panel canvas');if(c)drawMap(c.getContext('2d'),panel.k==='cctv')}
-  if(t-uiAt>200){uiAt=t;if(tut()&&tutTick())sfx.ok();world.setState(P,clock());hud();if(panel&&!['game','role','fake'].includes(panel.k))drawPanel();drawChat();voiceMix();for(const e of $$('[data-exp]')){const r=+e.dataset.exp-clock();const w=e.dataset.f?fmt(r):e.textContent.replace(/\d+/,Math.max(0,Math.ceil(r/1000)));if(e.textContent!==w)e.textContent=w}const m=$('[data-meet]');if(m&&P.meet){const l=P.meet.end-performance.now(),k=P.meet.id+P.meet.stage,e=$('#meet'),b=$('.tbar u');if(e._s!==k){e._s=k;e._t=Math.max(l,1)}m.textContent=fmt(l);if(b)b.style.width=Math.max(0,Math.min(100,l/e._t*100))+'%';m.parentNode.classList.toggle('hot',l<10000)}}}
+  if(t-uiAt>200){uiAt=t;if(tut()&&tutTick())sfx.ok();world.setState(P,clock());hud();if(panel&&!['game','role','fake'].includes(panel.k))drawPanel();drawChat();voiceMix();for(const e of $$('[data-exp]')){const r=+e.dataset.exp-clock();const w=e.dataset.f?fmt(r):e.textContent.replace(/\d+(?=\D*$)/,Math.max(0,Math.ceil(r/1000)));if(e.textContent!==w)e.textContent=w}const m=$('[data-meet]');if(m&&P.meet){const l=P.meet.end-performance.now(),k=P.meet.id+P.meet.stage,e=$('#meet'),b=$('.tbar u');if(e._s!==k){e._s=k;e._t=Math.max(l,1)}m.textContent=fmt(l);if(b)b.style.width=Math.max(0,Math.min(100,l/e._t*100))+'%';m.parentNode.classList.toggle('hot',l<10000)}}}
  marker();if(t-bgmAt>250){bgmAt=t;bgm(t)}}
 // 이상 현상이 나에게만 들리고 보이는 것
 let evSeen='',wind=1,tired=false,oddAt=0,radAt=0;

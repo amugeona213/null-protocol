@@ -20,6 +20,7 @@ export const sfx={
  click:()=>tone(660,0,.05,.09,'square'),
  ok:()=>{tone(523,0,.16);tone(784,.1,.3)},
  bad:()=>{tone(196,0,.22,.2,'sawtooth',120)},
+ nope:()=>{tone(170,0,.07,.1,'triangle',150);tone(150,.08,.09,.1,'triangle',130)},
  msg:()=>tone(880,0,.09,.07),
  note:()=>{tone(620,0,.1,.1);tone(740,.07,.13,.1)},
  emp:(v=1)=>{hiss(0,.5,.55*v,2400,.7);tone(1400,0,.4,.25*v,'sawtooth',60)},

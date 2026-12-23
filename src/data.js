@@ -9,6 +9,9 @@ export const rnd=n=>Math.floor(Math.random()*n);
 export const pick=a=>a[rnd(a.length)];
 export const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 export const rid=n=>Array.from({length:n},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rnd(32)]).join('');
+// 방 코드를 너그럽게 받는다: 소문자, 띄어쓰기, 줄표, 초대 링크 통째로, 한글 자판으로 친 것까지
+const KEY='r R rt s sw sg e E f fr fa fq ft fx fv fg a q Q qt t T d w W c z x v g k o i O j p u P h hk ho hl y n nj np nl b m ml l'.split(' '),CHO='r R s e E f a q Q t T d w W c z x v g'.split(' '),JONG=['',...'r R rt s sw sg e f fr fa fq ft fx fv fg a q qt t T d w c z x v g'.split(' ')];
+export const codeOf=v=>{v=String(v||'').normalize('NFC');const m=/[?&]room=([^&#\s]+)/i.exec(v);return (m?m[1]:v).replace(/[ㄱ-ㅣ]/g,c=>KEY[c.charCodeAt(0)-0x3131]).replace(/[가-힣]/g,c=>{const n=c.charCodeAt(0)-0xac00;return CHO[n/588|0]+KEY[30+(n%588/28|0)]+JONG[n%28]}).replace(/[^a-z0-9]/gi,'').toUpperCase().slice(0,8)};
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 // 한국어 조사: josa('베타','이/가')
