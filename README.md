@@ -64,5 +64,6 @@
 
 - 참가자끼리 직접 연결하는 방식이라, 회사·학교처럼 막아 둔 인터넷이나 일부 휴대폰 데이터에서는 접속이 안 될 수 있습니다. 같은 이유로 참가자의 인터넷 주소(IP)가 서로에게 전달됩니다.
 - 게임 파일은 `index.html` 하나입니다. 고칠 때는 `src/`를 수정하고 `npm install`, `npm run build`로 다시 만듭니다. 예전 규칙은 `classic/src/`에 있고 `node build.mjs classic`으로 `classic.html`을 만듭니다.
+- 연구원 모델은 `art/researcher.py`(Blender)로 만듭니다. 정밀한 모델의 주름과 재질을 그림으로 옮겨 가벼운 몸에 입히고, 결과를 `src/assets/`에 둡니다. `pip install bpy==5.2.6 numpy pillow` 뒤 `python art/researcher.py`, `npm run build` 순서로 다시 만듭니다.
 
 [three.js](https://github.com/mrdoob/three.js)와 [Trystero](https://github.com/dmotz/trystero)를 사용했습니다(둘 다 MIT 라이선스).

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {$,$$,Q,DEV,esc,fmt,rid,clamp,josa,rnd,RANKS,rankOf,COLORS,GLYPHS,QUICK,INTRO,LOGS} from './data.js';
 import {CW,FN,FS,FT,ROOMS,FI,ITEM,PARTS,FLOORS,DUCT,grid,GW,org,hallC,floorAt,roomName,los,slide,slideDuct,blockedAt,near} from './map.js';
-import {World,makeAgent,makeMonster,makeSlime,animAgent,DUCT_EYE} from './world.js';
+import {World,makeAgent,makeMonster,makeSlime,animAgent,freeAgent,DUCT_EYE} from './world.js';
 import {Net} from './net.js';
 import {HOST,initLobby,addBot,removePlayer,setMode,setLv,onPeerMsg,onPeerLeave,hostPos,startGame,backToLobby,act as hostAct} from './host.js';
 import {initAudio,sfx,setVol,getVol} from './audio.js';
@@ -44,9 +44,9 @@ function onMsg(m,from){
  else if(m.t==='fx'){const d=Math.hypot(m.x-me.x,m.z-me.z),v=clamp(1-d/(m.k==='kill'||m.k==='eat'?15:18),0,1);if(m.k==='knock'&&v>0)flick=performance.now()+900;if(v>0)sfx[m.k]?.(v)}}
 function reset(){clearAgents();closePanel();html('#meet','');$('#meet').classList.remove('on');logSeen=alertSeen=meetSeen=0;fSeen=-1;chatLog=[];saved=false;wasLit=true;wasFin=false;wasAlive=true;wasDuct=world.duct=false;world.slime.clear();world.sk='';world.bodies.clear();world.bk={};world.eye=false}
 const move=(a,d)=>{if(Math.hypot(d[0]-a.x,d[1]-a.z)>5)a.g.position.set(d[0],0,d[1]);a.x=d[0];a.z=d[1];a.yaw=d[2];a.mv=!!d[3]};
-function clearAgents(){for(const a of ag.values())world.s.remove(a.g);ag.clear();$('#tags').innerHTML='';for(const k in tags)delete tags[k]}
+function clearAgents(){for(const a of ag.values())freeAgent(a.g);ag.clear();$('#tags').innerHTML='';for(const k in tags)delete tags[k]}
 // 모습(ci)이 바뀌거나 본모습을 드러내면 3D 모델을 바꾼다
-function ensureAgent(sid,ci,mon,goo){let a=ag.get(sid);const k=mon?'m':goo?'g':ci;if(!a){a={x:H0.x,z:H0.z,yaw:0,mv:false};ag.set(sid,a)}if(a.k!==k){const o=a.g,g=mon?makeMonster():goo?makeSlime():makeAgent(ci);g.rotation.order='YXZ';if(o){g.position.copy(o.position);g.rotation.y=o.rotation.y;world.s.remove(o)}else g.position.set(a.x,0,a.z);world.s.add(g);a.g=g;a.k=k}return a}
+function ensureAgent(sid,ci,mon,goo){let a=ag.get(sid);const k=mon?'m':goo?'g':ci;if(!a){a={x:H0.x,z:H0.z,yaw:0,mv:false};ag.set(sid,a)}if(a.k!==k){const o=a.g,g=mon?makeMonster():goo?makeSlime():makeAgent(ci);g.rotation.order='YXZ';if(o){g.position.copy(o.position);g.rotation.y=o.rotation.y;freeAgent(o)}else g.position.set(a.x,0,a.z);world.s.add(g);a.g=g;a.k=k}return a}
 function onState(m){
  const first=!P;S=m;P=m.pub;ME=m.me;mySid=ME.sid;recvAt=performance.now();
  if(first){screen='game';reset();P.players.forEach((p,i)=>{if(p.sid!==mySid){const a=ensureAgent(p.sid,p.ci),t=i/P.players.length*6.283,h=hallC(P.f);move(a,[h.x+Math.sin(t)*5,h.z+Math.cos(t)*5,t,0])}})}
@@ -98,7 +98,7 @@ function render(){
  else if(screen==='result')html(s,resultHtml());
  else s._h=null;
  if(P&&screen==='game'){hud();meetUI();drawPanel()}
- if(L&&screen==='lobby'&&world){const N=Math.max(L.players.length,6);L.players.forEach((p,i)=>{const a=ensureAgent(p.sid,i),t=2.6+i/N*3.6;a.on=true;a.v=1;a.name=p.name;move(a,[H0.x+Math.sin(t)*4,H0.z+Math.cos(t)*4,t,0])});for(const [k,a] of ag)if(!L.players.some(p=>p.sid===k)){world.s.remove(a.g);ag.delete(k);tags[k]?.remove();delete tags[k]}}}
+ if(L&&screen==='lobby'&&world){const N=Math.max(L.players.length,6);L.players.forEach((p,i)=>{const a=ensureAgent(p.sid,i),t=2.6+i/N*3.6;a.on=true;a.v=1;a.name=p.name;move(a,[H0.x+Math.sin(t)*4,H0.z+Math.cos(t)*4,t,0])});for(const [k,a] of ag)if(!L.players.some(p=>p.sid===k)){freeAgent(a.g);ag.delete(k);tags[k]?.remove();delete tags[k]}}}
 function homeHtml(){const r=rankOf(PROF.xp),c=(Q.get('room')||'').toUpperCase();
  return `<div class="home"><div><h1>NULL<span>PROTOCOL</span></h1><p class="sub">연구시설에서 도플갱어가 탈출했다. 지하 5층에서 1층까지, 고치고 의심하며 올라가라.</p>${err?`<div class="err">${esc(err)}</div>`:''}
  <div class="box"><label>내 이름<input id="nm" maxlength="10" value="${esc(PROF.name)}" placeholder="10자까지" autocomplete="off"></label>

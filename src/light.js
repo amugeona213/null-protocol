@@ -12,6 +12,8 @@ const o=[0,0,0];
 export function lightAt(f,x,y,z,nx=0,ny=0,nz=0,fine=false){let r=.035,g=.04,b=.045;const cx=Math.floor(x/CW),cy=Math.floor(z/CW);if(cell(cx,cy)<0){o[0]=r;o[1]=g;o[2]=b;return o}
  for(const l of lampsAt(f,cx,cy)){const dx=l.x-x,dy=3-y,dz=l.z-z,d2=dx*dx+dy*dy+dz*dz;if(fine&&!clear(l.x,l.z,x,z))continue;const d=Math.sqrt(d2)||1,a=nx||ny||nz?Math.max(0,(dx*nx+dy*ny+dz*nz)/d)*.8+.2:.75,s=a*2.5/(1+d2*.17);r+=l.r*s;g+=l.g*s;b+=l.b*s}
  o[0]=Math.min(1.5,r);o[1]=Math.min(1.5,g);o[2]=Math.min(1.5,b);return o}
+// 한 점에서 볼 때 등이 있는 방향 (사람 옷의 밝은 쪽을 정한다)
+export function lampDir(f,x,y,z){let X=0,Y=.35,Z=0;const cx=Math.floor(x/CW),cy=Math.floor(z/CW);if(cell(cx,cy)>=0)for(const l of lampsAt(f,cx,cy)){const dx=l.x-x,dy=3-y,dz=l.z-z,d2=dx*dx+dy*dy+dz*dz,s=(l.r+l.g+l.b)/(d2*(1+d2*.12));X+=dx*s;Y+=dy*s;Z+=dz*s}const d=Math.hypot(X,Y,Z)||1;return [X/d,Y/d,Z/d]}
 // 모든 시설 재질이 함께 쓰는 값: 천장등 빛의 색과 세기
 export const uBake={value:new THREE.Color(1,1,1)};
 const up='normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)';

@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import {CW,GW,GH,FN,FS,FT,ROOMS,DOORS,PROPS,FI,FLOORS,LAMPS,DUCT,PARTS,TR,org,hallC,grid,floorAt} from './map.js';
 import {Q} from './data.js';
-import {C,baked,floorMat,lightAt,uBake} from './light.js';
-import {canvas,tex,makeAgent,makeMonster,makeSlime,makeBody,slimeMesh,animAgent} from './agents.js';
+import {pickDetail} from './researcher.js';
+import {C,baked,floorMat,lightAt,lampDir,uBake} from './light.js';
+import {canvas,tex,makeAgent,makeMonster,makeSlime,makeBody,slimeMesh,animAgent,freeAgent} from './agents.js';
 import {wallTex,floorTile,ceilTex,grungeTex,ductTex,overlay,lightMap,signTex,atlas,DECAL,handTex,tankTex,glow,lookOf} from './textures.js';
-export {makeAgent,makeMonster,makeSlime,animAgent};
+export {makeAgent,makeMonster,makeSlime,animAgent,freeAgent};
 const H=3.2,DH=2.45,D0=H+.06,D1=H+1.16,DW=.62; // 통로 바닥·천장 높이와 반폭
 export const DUCT_EYE=D0+.62;
 const cell=(x,y)=>x<0||y<0||x>=GW||y>=GH?-1:grid[y*GW+x];
@@ -31,7 +32,7 @@ class Geo{
  // 붙이는 그림: 가운데, 가로·세로 방향 벡터, 면 방향, 아틀라스 칸
  decal(p,u,v,n,i,col){const a=i%4*.25+.002,b=1-Math.floor(i/4)*.25-.002,w=.246;this.quad([[p[0]-u[0]-v[0],p[1]-u[1]-v[1],p[2]-u[2]-v[2]],[p[0]+u[0]-v[0],p[1]+u[1]-v[1],p[2]+u[2]-v[2]],[p[0]+u[0]+v[0],p[1]+u[1]+v[1],p[2]+u[2]+v[2]],[p[0]-u[0]+v[0],p[1]-u[1]+v[1],p[2]-u[2]+v[2]]],n,[[a,b-w],[a+w,b-w],[a+w,b],[a,b]],col||WH)}
  mesh(mat){const g=new THREE.BufferGeometry(),F=THREE.Float32BufferAttribute;g.setAttribute('position',new F(this.p,3));g.setAttribute('normal',new F(this.n,3));g.setAttribute('uv',new F(this.u,2));g.setAttribute('color',new F(this.c,3));g.setAttribute('bl',new F(this.l,3));g.setIndex(this.i);return new THREE.Mesh(g,mat)}}
-const WH=C('#ffffff');
+const WH=C('#ffffff'),DV=new THREE.Vector3();
 
 export class World{
  constructor(cv){
@@ -182,10 +183,10 @@ export class World{
   for(const k in this.shut)this.shut[k].userData.o=f===P.prev||(f!==P.f&&P.fl.indexOf(f)<P.fi);
   this.exO=P.fin?Math.min(1,Math.max(0,1-(P.fin.open-sync)/14000)):0;this.hm.color.set(P.fin?'#e2452f':'#7fb9bf');
   const k=P.slime.length+':'+f+':'+(P.slime.at(-1)?.x||0);if(k!==this.sk){this.sk=k;this.slime.clear();P.slime.forEach((q,i)=>{if(q.f!==f)return;const m=slimeMesh(q.r);m.position.set(q.x,.02+i*.0004,q.z);this.slime.add(m)})}
-  for(const k in this.bk)if(!P.bodies[k]){this.bodies.remove(this.bk[k]);delete this.bk[k]}
+  for(const k in this.bk)if(!P.bodies[k]){freeAgent(this.bk[k]);delete this.bk[k]}
   for(const k in P.bodies){const b=P.bodies[k];let m=this.bk[k];if(!m){m=this.bk[k]=makeBody(b.ci);m.position.set(b.x,0,b.z);m.rotation.y=b.yaw;this.bodies.add(m)}m.visible=b.f===f&&!P.meet;if(m.visible)this.shade(m)}}
  // 사람이 선 자리의 밝기를 옷에 입힌다
- shade(g){const u=g.userData.U;if(!u)return;const x=g.position.x,z=g.position.z,k=Math.round(x*2)+','+Math.round(z*2);if(g.userData.lk!==k){g.userData.lk=k;const o=lightAt(floorAt(x,z),x,1.2,z);g.userData.lt=[o[0]*.82+.08,o[1]*.82+.08,o[2]*.82+.08]}const l=g.userData.lt,b=uBake.value;const T=[l[0]*b.r+.02,l[1]*b.g+.02,l[2]*b.b+.02];u.value.r+=(T[0]-u.value.r)*.15;u.value.g+=(T[1]-u.value.g)*.15;u.value.b+=(T[2]-u.value.b)*.15}
+ shade(g){const u=g.userData.U;if(!u)return;const x=g.position.x,z=g.position.z,k=Math.round(x*2)+','+Math.round(z*2);if(g.userData.lk!==k){g.userData.lk=k;const o=lightAt(floorAt(x,z),x,1.2,z);g.userData.lt=[o[0]*.82+.08,o[1]*.82+.08,o[2]*.82+.08];g.userData.ld=lampDir(floorAt(x,z),x,1.3,z)}if(g.userData.D){const d=g.userData.ld;g.userData.D.value.lerp(DV.set(d[0],d[1],d[2]),.12)}const l=g.userData.lt,b=uBake.value;const T=[l[0]*b.r+.02,l[1]*b.g+.02,l[2]*b.b+.02];u.value.r+=(T[0]-u.value.r)*.15;u.value.g+=(T[1]-u.value.g)*.15;u.value.b+=(T[2]-u.value.b)*.15}
  frame(dt,dark,alarm,flick=0){
   // 느린 기기에서는 해상도를 낮춘다
   this.ft=(this.ft||.016)*.97+dt*.03;if(this.ft>.034&&this.ratio>.6&&performance.now()-(this.rt||0)>4000){this.rt=performance.now();this.ratio*=.82;this.r.setPixelRatio(this.ratio);this.resize()}
@@ -202,5 +203,5 @@ export class World{
   for(const m of this.signs)m.color.setScalar(.14+.62*p);
   for(const k in this.shut){const m=this.shut[k];m.position.y+=((m.userData.o?3.75:1.3)-m.position.y)*Math.min(1,dt*2)}for(const [L,R] of this.exits){L.position.x=-1-1.8*(this.exO||0);R.position.x=1+1.8*(this.exO||0)}
   this.dust.position.set(this.cam.position.x,0,this.cam.position.z);this.dust.visible=!this.duct;
-  this.holo.rotation.y+=dt*.35;this.holo.children[0].rotation.x+=dt*.2;this.r.render(this.s,this.cam)}
+  this.holo.rotation.y+=dt*.35;this.holo.children[0].rotation.x+=dt*.2;pickDetail([...this.s.children,...this.bodies.children],this.cam.position);this.r.render(this.s,this.cam)}
 }
