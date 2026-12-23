@@ -1,6 +1,6 @@
 // 화면의 움직임. 화면을 다시 그려도 끊기지 않도록, 값이 바뀐 순간에 한 번만 불러 쓴다.
 // 자주 쓰는 것은 움직이지 않고, 나머지는 0.3초 안에 끝낸다. 한 판에 한두 번뿐인 장면만 조금 더 길다.
-const calm=matchMedia('(prefers-reduced-motion:reduce)');
+export const calm=matchMedia('(prefers-reduced-motion:reduce)');
 export const OUT='cubic-bezier(.2,.8,.2,1)',INOUT='cubic-bezier(.65,0,.35,1)',SPRING='cubic-bezier(.3,1.5,.5,1)';
 export const an=(e,k,ms,o={})=>calm.matches||!e||!e.animate?null:e.animate(k,{duration:ms,easing:OUT,...o});
 const wait=(ms,f)=>calm.matches?f():setTimeout(f,ms);
