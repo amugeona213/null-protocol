@@ -36,8 +36,8 @@ const DOP=[
  {t:'환풍구에서 내려오기',at:()=>{T.v0=near(0,'vent',T.E.me.x,T.E.me.z)},d:()=>'통로를 기어 다른 구멍으로 가서 내려오세요. 기어가는 소리는 아래로 들립니다.',i:()=>near(0,'vent',T.E.me.x,T.E.me.z,i=>i!==T.v0),ok:()=>!Me().duct},
  {t:'거짓 단서',at:()=>{Me().cd.skill=0},d:()=>`도플갱어도 직책이 있습니다. 지금은 <b>위조자</b>입니다. ${key('G','거짓 단서')}를 누르면 다른 색 옷 조각과 가짜 발자국이 남습니다.`,ok:()=>Me().st.role>0},
  {t:'설비 부수기',at:()=>{Me().cd.sabo=0},d:()=>'주 전원기를 부수면 층 전체가 어두워집니다. 표시된 곳으로 가서 부수세요.',i:()=>ITEM.pow0,ok:G=>!!G.sab.pow0},
- {t:'삼키기',at:()=>{const G=HOST.G;Me().cd.kill=0;lone(2);clearRoom()},d:()=>`이번에는 죽이지 말고 ${key('F','삼키기')}를 누르세요. 시체 대신 점액이 남고, 그 사람의 모습을 빼앗을 수 있습니다.`,i:()=>mark(T.v,T.v.look.name),tick:()=>{if(!T.v.alive&&T.v.fate==='살해됨'){Me().cd.kill=0;lone(3)}},ok:()=>T.v.fate==='삼켜짐'},
- {t:'변신하기',at:()=>{const m=Me().may;if(m)m.until=HOST.G.clock+S(90);T.nm=T.v.look.name},d:()=>`<b>변신하기</b>를 고르세요. ${josa(T.nm,'이/가')} 되어 아무 일 없던 것처럼 돌아다닐 수 있습니다.`,ok:()=>Me().look.ci!==Me().own.ci||!Me().may},
+ {t:'삼키기',at:()=>{const G=HOST.G;Me().cd.kill=0;lone(2);clearRoom()},d:()=>`이번에는 죽이지 말고 ${key('F','삼키기')}를 누르세요. 시체 대신 점액이 남고, 그 사람의 모습을 빼앗을 수 있습니다. 조준점 위에 <b>보는 사람 수</b>가 나오니, 아무도 없을 때 하세요.`,i:()=>mark(T.v,T.v.look.name),tick:()=>{if(!T.v.alive&&T.v.fate==='살해됨'){Me().cd.kill=0;lone(3)}},ok:()=>T.v.fate==='삼켜짐'},
+ {t:'변신하기',at:()=>{const m=Me().may;if(m)m.until=HOST.G.clock+S(90);T.nm=T.v.look.name},d:()=>`<b>변신하기</b>를 고르세요. ${josa(T.nm,'이/가')} 되어 돌아다닐 수 있고, <b>투표로 들켜도 한 번은 달아나 다시 살아납니다.</b>`,ok:()=>Me().look.ci!==Me().own.ci||!Me().may},
  {t:'변신 풀기',at:()=>{Me().cd.form=0;if(!Me().form)T.skip=1},d:()=>`${key('C','변신 풀기')}를 누르면 원래 모습으로 돌아옵니다. 그 자리에 점액이 남으니 아무도 없을 때 하세요.`,ok:()=>T.skip||Me().look.ci===Me().own.ci},
  {t:'연습을 마쳤습니다',last:1,d:()=>'<b>사람을 다 죽이면 안 됩니다.</b> 생체 인증을 할 사람이 있어야 출구가 열립니다. 의심받지 않고 1층까지 올라간 뒤, 본모습을 드러내 남은 사람을 막으세요.'}];
 const L=()=>T.kind==='dop'?DOP:HUM;

@@ -1,8 +1,8 @@
 // 봇과의 대화. 사람이 한 말의 뜻을 가려서, 봇이 실제로 보고 들은 것(b.seen, b.ai)으로 대답한다.
 // 봇마다 말투가 있고, 누구와 무슨 얘기를 했는지 기억한다. 기억은 몸(sid)에 남으므로, 남의 모습을 빼앗은 도플갱어는 그 사람이 나눈 얘기를 모른다.
-import {HOST,say,typing,alive,humans,dist,onF,see as los,broken} from './host.js';
+import {HOST,say,typing,tempo,alive,humans,dist,onF,see as los,broken} from './host.js';
 import {ITEM,ROOMS,FT,PARTS,near} from './map.js';
-import {SPEED,rnd,josa} from './data.js';
+import {rnd,josa} from './data.js';
 import {go,goI,sus,claim,face} from './bots.js';
 import {ROLES,warm} from './roles.js';
 import {EVENTS} from './events.js';
@@ -196,8 +196,10 @@ export function read(G,b,p,raw,o={}){const s=flat(raw),m=memOf(b,p),R=G.roster.f
 export function reply(G,b,p,raw,o={}){const c=read(G,b,p,raw,o);let k,r;for(const [n,f,g] of RULES)if(f(c)){k=n;r=g(c);break}r.k=k;r.c=c;return r}
 // 대답이 끝난 뒤 기억할 한 줄: 무엇을 물었는지
 const TOPIC={ask:'누가 수상한지 물어보셨잖아요.',where:'제가 어디 있었는지 물어보셨잖아요.',saw:'누구를 봤는지 물어보셨잖아요.',doing:'뭐 하냐고 물어보셨잖아요.',next:'뭘 해야 하는지 물어보셨잖아요.',follow:'같이 가자고 하셨잖아요.',accuse:'저를 의심하셨잖아요.',hi:'저한테 인사하셨잖아요.',biowho:'생체 인증 얘기를 했잖아요.',parts:'부품이 어디 있는지 물어보셨잖아요.',fear:'무섭다고 하셨잖아요.',hungry:'먹을 것 얘기를 했잖아요.',joke:'농담을 해 달라고 하셨잖아요.',rude:'저한테 심한 말을 하셨잖아요.',thx:'저를 칭찬해 주셨잖아요.',workdo:'저한테 일을 부탁하셨잖아요.',light:'불을 켜 달라고 하셨잖아요.',missing:'누가 안 보인다고 하셨잖아요.',self:'본인은 사람이라고 하셨잖아요.',love:'친구 얘기를 했잖아요.'};
-const wait=(ms,f)=>setTimeout(f,ms/SPEED);
-function respond(G,b,p,raw,o={}){const a=b.ai,mid=G.meet?.id,r=reply(G,b,p,raw,o),m=r.c.m;let t=dress(b,r);if(o.side)r.ask=null;if(r.ask&&r.tail)t+=r.tail;m.ask=r.ask?{...r.ask,t:C()}:null;
+const wait=(ms,f)=>setTimeout(f,ms/tempo());
+// 봇이 회의에서 사람에게 먼저 물었을 때, 그 대답을 기다린다
+export function waitFor(b,p,k){memOf(b,p).ask={k,t:C()};p.tk={sid:b.sid,t:C(),m:HOST.G.meet?.id}}
+export function respond(G,b,p,raw,o={}){const a=b.ai,mid=G.meet?.id,r=reply(G,b,p,raw,o),m=r.c.m;let t=dress(b,r);if(o.side)r.ask=null;if(r.ask&&r.tail)t+=r.tail;m.ask=r.ask?{...r.ask,t:C()}:null;
  const no=a.rq=(a.rq||0)+1,tn=p.tn,ok=()=>HOST.G===G&&(!o.late||p.tn===tn)&&!G.result&&a.rq===no&&G.meet?.id===mid&&G.meet?.stage!=='result'&&(G.meet?b.alive&&!b.goo:free(b)&&dist(b,p)<13);
  if(!G.meet&&!G.fin){a.chat=C()+9000;a.cw=p.sid}
  const d=(o.late||0)+450+rnd(450)+Math.min(1700,t.length*36);wait((o.late||0)+260,()=>ok()&&typing(b));
